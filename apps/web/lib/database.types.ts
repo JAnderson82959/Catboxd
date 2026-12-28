@@ -288,6 +288,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"report_queue": {
+                  Row: {
+                    "about": string | null,"animal_id": string | null,"created_at": string,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"report_id": string,"reported_by": string | null,"review": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animal_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "meetings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Functions: {
@@ -296,6 +328,11 @@ isOneToOne: false
                            },
 "is_blocked":
 { Args: { "other": string }; Returns: boolean
+                           },
+"my_blocks":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"id": string,"username": string
+            }[]
                            }
           }
           Enums: {

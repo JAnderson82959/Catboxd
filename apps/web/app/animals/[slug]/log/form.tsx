@@ -25,6 +25,7 @@ export function LogForm({ animalId, rating: initial, poster, meeting }: { animal
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
+        data.set("today", today());
         startTransition(() => action(data));
       }}
       className="section"
@@ -39,11 +40,6 @@ export function LogForm({ animalId, rating: initial, poster, meeting }: { animal
         <textarea id="review" name="review" maxLength={LIMITS.review} defaultValue={meeting?.review} className="input" />
         {errors.review && <p className="error" role="alert">{errors.review}</p>}
       </div>
-      <div className={`${styles.row} ${styles.between}`}>
-        <label htmlFor="metOn" className="label">Date</label>
-        <input id="metOn" name="metOn" type="date" defaultValue={meeting?.metOn ?? today()} suppressHydrationWarning className="input" style={{ width: "auto" }} />
-      </div>
-      {errors.metOn && <p className="error" role="alert">{errors.metOn}</p>}
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
       <button className="button" disabled={pending} style={{ minHeight: 52, fontSize: "1.125rem" }}>{pending ? "Saving" : meeting ? "Save changes" : "Save to diary"}</button>
     </form>

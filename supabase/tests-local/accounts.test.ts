@@ -13,6 +13,8 @@ assert.ok(["127.0.0.1", "localhost"].includes(new URL(url).hostname), "only ever
 const connect = (key: string) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, flowType: "pkce" } });
 const admin = connect(status.SECRET_KEY);
 const visitor = connect(status.PUBLISHABLE_KEY);
+/** Today in UTC, or some days either side. */
+const day = (n = 0) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const run = Date.now().toString(36);
 const JPEG = Buffer.from("ffd8ffe000104a46494600010100000100010000ffd9", "hex");
 
@@ -84,12 +86,12 @@ test("signing up makes a profile, and usernames are unique", async () => {
 
 test("visitors can look but not touch", async () => {
   assert.equal((await visitor.from("animal_cards").select("id").eq("id", pet)).data!.length, 1);
-  assert.ok((await visitor.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: "2026-01-01", rating: 1 })).error);
+  assert.ok((await visitor.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: day(), rating: 1 })).error);
   assert.ok((await visitor.from("reports").select("*")).error);
 });
 
 test("nobody can write as someone else or change their things", async () => {
-  assert.ok((await ben.client.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: "2026-01-01", rating: 1 })).error);
+  assert.ok((await ben.client.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: day(), rating: 1 })).error);
   await ben.client.from("animals").update({ name: "Hacked" }).eq("id", pet);
   await ben.client.from("animals").delete().eq("id", pet);
   await ben.client.from("profiles").update({ bio: "Hacked" }).eq("id", ann.id);
@@ -100,7 +102,7 @@ test("nobody can write as someone else or change their things", async () => {
 
 test("only each person's latest rating counts, owners included", async () => {
   const log = (p: typeof ann, met_on: string, rating: number) => p.client.from("meetings").insert({ user_id: p.id, animal_id: pet, met_on, rating });
-  for (const r of [await log(ben, "2026-02-01", 1), await log(ben, "2026-03-01", 5), await log(ben, "2026-01-01", 2), await log(ann, "2026-02-01", 4)]) assert.ifError(r.error);
+  for (const r of [await log(ben, day(), 1), await log(ben, day(1), 5), await log(ben, day(-1), 2), await log(ann, day(), 4)]) assert.ifError(r.error);
   const { data } = await visitor.from("animal_cards").select("ratings, average").eq("id", pet).single();
   assert.deepEqual(data, { ratings: 2, average: 4.5 });
 });
@@ -125,6 +127,11 @@ test("blocking hides people from each other", async () => {
   assert.equal((await cat.client.from("profiles").select("id").eq("id", ann.id)).data!.length, 0);
   assert.ok((await cat.client.from("follows").insert({ follower_id: cat.id, followed_id: ann.id })).error);
   assert.equal((await cat.client.from("blocks").select("*")).data!.length, 0);
+  assert.deepEqual((await ann.client.rpc("my_blocks")).data!.map((p: { id: string }) => p.id), [cat.id]);
+  assert.ok((await visitor.rpc("my_blocks")).error);
+  for (const who of [visitor, ann.client]) assert.ok((await who.from("report_queue").select("*")).error);
+  assert.ifError((await ann.client.from("blocks").delete().eq("blocked_id", cat.id)).error);
+  assert.equal((await cat.client.from("animal_cards").select("id").eq("id", pet)).data!.length, 1);
 });
 
 test("changing a password needs the current one, unless a reset link was used", async () => {

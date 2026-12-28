@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
+import { entryDate, histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -25,13 +25,11 @@ test("a pet needs a name, and nothing too long", () => {
   assert.ok(!bad.ok && bad.errors.name && bad.errors.looks && bad.errors.about);
 });
 
-test("meetings need a valid rating and a real, past date", () => {
-  const good = parseMeeting({ rating: "4.5", metOn: "2026-12-28" }, now);
-  assert.ok(good.ok);
-  for (const metOn of ["2026-02-30", "2027-01-05", "", "yesterday"]) {
-    assert.ok(!parseMeeting({ rating: "4", metOn }, now).ok, metOn);
-  }
-  assert.ok(!parseMeeting({ rating: "0", metOn: "2026-12-01" }, now).ok);
+test("meetings need a valid rating, and are dated today on the person's own clock", () => {
+  assert.ok(parseMeeting({ rating: "4.5" }).ok);
+  assert.ok(!parseMeeting({ rating: "0" }).ok);
+  for (const near of ["2026-12-27", "2026-12-28", "2026-12-29"]) assert.equal(entryDate(near, now), near);
+  for (const far of ["2026-12-26", "2027-01-05", "yesterday", "", undefined]) assert.equal(entryDate(far, now), "2026-12-28");
 });
 
 test("sign-up needs a tidy username, an email and a decent password", () => {
@@ -52,4 +50,10 @@ test("a profile needs a name and a tidy username, and the bio is short", () => {
   assert.deepEqual(good, { ok: true, value: { name: "Jo", username: "jo_r", bio: "Cats. Also dogs." } });
   const bad = parseProfile({ name: " ", username: "a-b", bio: "x".repeat(161) });
   assert.ok(!bad.ok && bad.errors.name && bad.errors.username && bad.errors.bio);
+});
+
+test("a report needs a reason, and details when the reason is something else", () => {
+  assert.ok(parseReport({ reason: "Spam" }).ok);
+  assert.ok(parseReport({ reason: "Something else", details: "It is a horse" }).ok);
+  for (const bad of [{}, { reason: "Made up" }, { reason: "Something else", details: " " }, { reason: "Spam", details: "x".repeat(901) }]) assert.ok(!parseReport(bad).ok);
 });

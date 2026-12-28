@@ -4,7 +4,8 @@ import { Danger } from "@/components/danger";
 import { Field, Form } from "@/components/form";
 import { Header, Heading } from "@/components/ui";
 import { logOut } from "@/lib/auth-actions";
-import { getEmail, requireViewer } from "@/lib/data";
+import { getBlocked, getEmail, requireViewer } from "@/lib/data";
+import { unblockPerson } from "@/lib/safety-actions";
 import { changeEmail, changePassword, deleteAccount, logOutEverywhere, saveProfile } from "@/lib/settings-actions";
 import styles from "../pages.module.css";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function Settings() {
   const viewer = await requireViewer("/settings");
-  const email = await getEmail();
+  const [email, blocked] = await Promise.all([getEmail(), getBlocked()]);
   const currentPassword = { type: "password", autoComplete: "current-password", required: true } as const;
   return (
     <>
@@ -44,6 +45,18 @@ export default async function Settings() {
             <Field name="current" label="Current password" {...currentPassword} />
             <Field name="password" label="New password" type="password" autoComplete="new-password" required hint="At least 8 characters." />
           </Form>
+        </section>
+        <section className="section" id="blocked">
+          <Heading>Blocked people</Heading>
+          {blocked.length === 0 && <p className="soft">You have not blocked anyone.</p>}
+          <ul className={styles.results}>
+            {blocked.map((p) => (
+              <li key={p.id}>
+                <span className={styles.what}><span className={styles.serif}>{p.name}</span><span className="muted">@{p.username}</span></span>
+                <form action={unblockPerson.bind(null, p.id)}><button className="button quiet" aria-label={`Unblock ${p.name}`}>Unblock</button></form>
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="section">
           <Heading>Log out</Heading>

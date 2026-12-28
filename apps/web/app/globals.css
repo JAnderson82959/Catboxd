@@ -59,6 +59,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .field > label, .field > legend, .label { font-weight: 600; padding: 0; }
 .input { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--control-line); border-radius: 4px; background: var(--raised); font-size: 1.0625rem; }
 textarea.input { min-height: 116px; resize: vertical; font-family: var(--serif); font-size: 1.125rem; line-height: 1.4; }
+.choice { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.field > .choice { font-weight: 400; }
+.choice input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .error { color: var(--danger); font-size: .9375rem; }
 .panel { border: 1px solid var(--line); border-radius: 4px; background: var(--raised); padding: 20px; }
 

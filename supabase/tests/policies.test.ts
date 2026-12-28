@@ -48,6 +48,8 @@ before(async () => {
 });
 
 const log = "insert into meetings (user_id, animal_id, met_on, rating) values ($1, $2, $3, $4)";
+/** Today in UTC, or some days either side. */
+const day = (n = 0) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 test("signing up creates a profile", async () => {
   const rows = await as<{ username: string }>(null, "select username from profiles order by username");
@@ -59,19 +61,20 @@ test("you cannot add someone else's pet or act as someone else", async () => {
   await denied(as(JO, add, [HANA]));
   await assert.rejects(as(JO, add, [null]), /row-level security|not-null/);
   await denied(as(null, add, [JO]));
-  await denied(as(JO, log, [PRIYA, miso, "2026-01-01", 4]));
+  await denied(as(JO, log, [PRIYA, miso, day(), 4]));
 });
 
-test("you can rate your own pet, but not with a bad rating or in the future", async () => {
-  await as(HANA, log, [HANA, miso, "2026-01-01", 3]);
-  await denied(as(JO, log, [JO, miso, "2999-01-01", 5]));
-  await assert.rejects(as(JO, log, [JO, miso, "2026-01-01", 3.3]), /check constraint/);
+test("you can rate your own pet, but not with a bad rating or another day's date", async () => {
+  await as(HANA, log, [HANA, miso, day(), 3]);
+  for (const n of [-2, 2]) await denied(as(JO, log, [JO, miso, day(n), 5]));
+  await denied(as(HANA, "update meetings set met_on = $1", [day(-1)]));
+  await assert.rejects(as(JO, log, [JO, miso, day(), 3.3]), /check constraint/);
 });
 
 test("averages use each person's latest rating", async () => {
-  await as(JO, log, [JO, miso, "2026-01-01", 1]);
-  await as(JO, log, [JO, miso, "2026-02-01", 5]);
-  await as(PRIYA, log, [PRIYA, miso, "2026-01-05", 4]);
+  await as(JO, log, [JO, miso, day(-1), 1]);
+  await as(JO, log, [JO, miso, day(), 5]);
+  await as(PRIYA, log, [PRIYA, miso, day(), 4]);
   const [s] = await as<{ ratings: number; average: string }>(null, "select * from animal_cards where id = $1", [miso]);
   // Hana 3, Jo 5 (not 1), Priya 4.
   assert.equal(s.ratings, 3);
@@ -107,7 +110,7 @@ test("only owners edit, and nobody can hand a pet to someone else", async () => 
 test("only you can edit or delete your entries, and a pet takes its entries with it", async () => {
   await as(HANA, "insert into animals (slug, name, owner_id) values ('brief', 'Brief', $1)", [HANA]);
   const [{ id }] = await as<{ id: string }>(null, "select id from animals where slug = 'brief'");
-  await as(JO, log, [JO, id, "2026-01-01", 4]);
+  await as(JO, log, [JO, id, day(), 4]);
   const entries = () => as<{ rating: string }>(null, "select rating from meetings where animal_id = $1", [id]);
   await as(HANA, "update meetings set rating = 5 where animal_id = $1", [id]);
   await as(HANA, "delete from meetings where animal_id = $1", [id]);
@@ -122,16 +125,31 @@ test("only you can edit or delete your entries, and a pet takes its entries with
 });
 
 test("blocking hides both people from each other", async () => {
+  await as(JO, "insert into follows (follower_id, followed_id) values ($1, $2)", [JO, HANA]);
+  await as(HANA, "insert into follows (follower_id, followed_id) values ($1, $2)", [HANA, JO]);
+  await as(HANA, "insert into follows (follower_id, followed_id) values ($1, $2)", [HANA, PRIYA]);
   await as(HANA, "insert into blocks (blocker_id, blocked_id) values ($1, $2)", [HANA, JO]);
   assert.equal((await as(JO, "select * from animals where id = $1", [miso])).length, 0);
   assert.equal((await as(HANA, "select * from meetings where user_id = $1", [JO])).length, 0);
   assert.equal((await as(JO, "select * from blocks")).length, 0);
+  // Follows between them end, and Miso leaves Jo's favorites. Nothing else does.
+  assert.deepEqual(await as(null, "select follower_id, followed_id from follows"), [{ follower_id: HANA, followed_id: PRIYA }]);
+  assert.equal((await db.query("select * from favorites where user_id = $1", [JO])).rows.length, 0);
+  assert.deepEqual((await as<{ username: string }>(HANA, "select * from my_blocks()")).map((p) => p.username), ["jo_r"]);
+  assert.equal((await as(JO, "select * from my_blocks()")).length, 0);
+  await denied(as(null, "select * from my_blocks()"));
   await denied(as(JO, "insert into follows (follower_id, followed_id) values ($1, $2)", [JO, HANA]));
 });
 
 test("reports cannot be read back, and photos go in your own folder", async () => {
   await as(JO, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Rude')", [JO, PRIYA]);
   await denied(as(JO, "select * from reports"));
+  await denied(as(JO, "select * from report_queue"));
+  await denied(as(null, "select * from report_queue"));
+  await denied(as(JO, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Framed')", [PRIYA, HANA]));
+  await assert.rejects(as(JO, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Again')", [JO, PRIYA]), /unique/);
+  const { rows } = await db.query("select kind, about, reported_by, reason from report_queue");
+  assert.deepEqual(rows, [{ kind: "person", about: "priya", reported_by: "jo_r", reason: "Rude" }]);
   await as(JO, "insert into storage.objects values ('photos', $1)", [`${JO}/a.jpg`]);
   await denied(as(JO, "insert into storage.objects values ('photos', $1)", [`${PRIYA}/a.jpg`]));
 });

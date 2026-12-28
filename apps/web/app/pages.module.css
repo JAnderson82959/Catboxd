@@ -69,6 +69,8 @@
 .form > :last-child { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .log { width: 100%; max-width: 520px; margin-inline: auto; padding-inline: 20px; }
 .logTop { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.safety { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; padding-top: 12px; border-top: 1px solid var(--line); font-size: .9375rem; }
+.safety details[open] { flex-basis: 100%; }
 .danger summary { width: fit-content; padding-block: 10px; color: var(--danger); font-weight: 600; cursor: pointer; }
 .danger[open] summary { margin-bottom: 8px; }
 .centre { display: flex; flex-direction: column; align-items: center; gap: 10px; }

@@ -3,7 +3,7 @@
 
 export const MAX_RATING = 5;
 export const MAX_FAVORITES = 3;
-export const LIMITS = { name: 40, looks: 80, about: 400, review: 2000, displayName: 40, username: 24, bio: 160, password: 72 } as const;
+export const LIMITS = { name: 40, looks: 80, about: 400, review: 2000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
 
 export function isValidRating(value: number): boolean {
   return Number.isFinite(value) && value >= 0.5 && value <= MAX_RATING && Number.isInteger(value * 2);
@@ -104,6 +104,22 @@ export function parseProfile(raw: Raw): Result<ProfileInput, keyof ProfileInput>
   return { ok: true, value: { name, username, bio } };
 }
 
+export const REPORT_REASONS = ["Hateful or offensive", "Harassment", "Private information", "Spam", "Something else"] as const;
+export interface ReportInput {
+  reason: string;
+  details: string;
+}
+export function parseReport(raw: Raw): Result<ReportInput, keyof ReportInput> {
+  const errors: Errors<keyof ReportInput> = {};
+  const reason = REPORT_REASONS.find((r) => r === raw.reason);
+  const details = clean(raw.details);
+  if (!reason) errors.reason = "Choose what is wrong.";
+  else if (reason === "Something else" && !details) errors.details = "Tell us what is wrong.";
+  if (details.length > LIMITS.report) errors.details = tooLong(LIMITS.report);
+  if (!reason || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { reason, details } };
+}
+
 /** Where to go after logging in. Anything that could leave the site becomes "/". */
 export function safePath(path: unknown): string {
   return typeof path === "string" && /^\/(?![/\\])[^\\\s]*$/.test(path) ? path : "/";
@@ -111,28 +127,23 @@ export function safePath(path: unknown): string {
 
 export interface MeetingInput {
   rating: number;
-  metOn: string;
   review: string;
 }
-export function parseMeeting(
-  raw: Raw,
-  now: Date = new Date(),
-): Result<MeetingInput, keyof MeetingInput> {
+export function parseMeeting(raw: Raw): Result<MeetingInput, keyof MeetingInput> {
   const errors: Errors<keyof MeetingInput> = {};
   const rating = Number(raw.rating);
-  const metOn = clean(raw.metOn);
   const review = clean(raw.review);
   if (!isValidRating(rating)) errors.rating = "Choose a rating from half a star to five stars.";
-  // The server may be a day behind the person's clock, so allow one day ahead.
-  const latest = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
-  const parsed = new Date(`${metOn}T00:00:00Z`);
-  const real =
-    /^\d{4}-\d{2}-\d{2}$/.test(metOn) &&
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === metOn;
-  if (!real) errors.metOn = "Enter a date.";
-  else if (metOn > latest) errors.metOn = "That date is in the future.";
   if (review.length > LIMITS.review) errors.review = tooLong(LIMITS.review);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { rating, metOn, review } };
+  return { ok: true, value: { rating, review } };
+}
+
+/**
+ * The day to date a new diary entry. People's clocks can be a day either side
+ * of the server's, so theirs is used if it is that close, and ignored if not.
+ */
+export function entryDate(theirs: string | undefined, now: Date = new Date()): string {
+  const near = [0, -1, 1].map((days) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10));
+  return near.find((day) => day === theirs) ?? near[0];
 }

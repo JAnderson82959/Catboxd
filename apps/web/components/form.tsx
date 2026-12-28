@@ -71,3 +71,16 @@ export function Field({ name, label, hint, type = "text", ...rest }: {
     </div>
   );
 }
+
+/** Pick one. */
+export function Choices({ name, label, options }: { name: string; label: string; options: readonly string[] }) {
+  const { id: form, errors } = use(Context);
+  const id = `${form}-${name}-note`;
+  return (
+    <fieldset className="field" aria-describedby={errors[name] ? id : undefined}>
+      <legend>{label}</legend>
+      {options.map((o) => <label key={o} className="choice"><input type="radio" name={name} value={o} />{o}</label>)}
+      {errors[name] && <p id={id} className="error" role="alert">{errors[name]}</p>}
+    </fieldset>
+  );
+}

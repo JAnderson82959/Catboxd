@@ -59,6 +59,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
                   <div className={styles.row}>
                     <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
                     {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
+                    {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
                   </div>
                 </div>
               </article>
@@ -88,6 +89,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
               </div>
             )}
           </section>
+          {signedIn && !isOwner && <p><Link href={`/report?kind=pet&id=${animal.id}`} className={`muted ${styles.edit}`}>Report this page</Link></p>}
         </aside>
       </main>
     </div>

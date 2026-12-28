@@ -1,6 +1,6 @@
 "use server";
 
-import { MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
+import { entryDate, MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db, getUserId } from "./supabase";
@@ -77,7 +77,7 @@ function readForm<T, K extends string>(parsed: Result<T, K>, form: FormData) {
 const readAnimal = (form: FormData) =>
   readForm(parseAnimal({ name: text(form, "name"), looks: text(form, "looks"), about: text(form, "about") }), form);
 const readMeeting = (form: FormData) =>
-  readForm(parseMeeting({ rating: text(form, "rating"), metOn: text(form, "metOn"), review: text(form, "review") }), form);
+  readForm(parseMeeting({ rating: text(form, "rating"), review: text(form, "review") }), form);
 
 export async function addAnimal(_: AnimalFormState, form: FormData): Promise<AnimalFormState> {
   const { viewer, client } = await signedIn();
@@ -134,9 +134,9 @@ export async function logMeeting(animalId: string, _: MeetingFormState, form: Fo
   if (!animal) return { errors: { form: "This pet is no longer here." } };
   const { fields, photo, errors } = readMeeting(form);
   if (errors) return { errors };
-  const { rating, metOn: met_on, review } = fields;
+  const met_on = entryDate(text(form, "today"));
   const saved = await saveWithPhoto(photo, async (change) => {
-    const { error } = await client.from("meetings").insert({ user_id: viewer, animal_id: animal.id, met_on, rating, review, ...change });
+    const { error } = await client.from("meetings").insert({ user_id: viewer, animal_id: animal.id, met_on, ...fields, ...change });
     return !error;
   });
   if (!saved) return { errors: { form: FAILED } };
@@ -151,9 +151,8 @@ export async function updateMeeting(id: string, _: MeetingFormState, form: FormD
   if (!meeting) return { errors: { form: "This entry is no longer here." } };
   const { fields, photo, errors } = readMeeting(form);
   if (errors) return { errors };
-  const { rating, metOn: met_on, review } = fields;
   const saved = await saveWithPhoto(photo, async (change) => {
-    const { data, error } = await client.from("meetings").update({ met_on, rating, review, ...change }).match(mine).select("id");
+    const { data, error } = await client.from("meetings").update({ ...fields, ...change }).match(mine).select("id");
     return !error && data.length > 0;
   }, meeting.photo_path);
   if (!saved) return { errors: { form: FAILED } };

@@ -48,4 +48,6 @@ npm run build
   `/confirm`, and their wording is in `supabase/templates`.
 - Every animal is somebody's pet, and only its owner can add it.
 - Each meeting is its own diary entry. Only a person's latest rating counts in an average.
+- Reports from people are in the `report_queue` view, which only the Supabase dashboard can
+  open. Delete the reported row there if it breaks the rules.
 - Photos are redrawn in the browser before upload, which removes their location.

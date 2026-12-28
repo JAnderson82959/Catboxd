@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stars } from "@/components/stars";
+import { Danger } from "@/components/danger";
 import { Avatar, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFollow } from "@/lib/actions";
+import { blockPerson } from "@/lib/safety-actions";
 import { getProfile, type MeetingCard } from "@/lib/data";
 import { dayOfMonth, monthName, monthYear, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
@@ -25,7 +27,7 @@ function byMonth(diary: MeetingCard[]) {
 export default async function Profile({ params }: PageProps<"/u/[username]">) {
   const found = await getProfile((await params).username);
   if (!found) notFound();
-  const { person, isViewer, following, stats, favorites, diary, histogram, pets, bothMet } = found;
+  const { person, isViewer, signedIn, following, stats, favorites, diary, histogram, pets, bothMet } = found;
   const thisYear = new Date().getUTCFullYear().toString();
   return (
     <>
@@ -111,6 +113,17 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             )}
           </aside>
         </div>
+        {signedIn && !isViewer && (
+          <div className={styles.safety}>
+            <Link href={`/report?kind=person&id=${person.id}`} className={`muted ${styles.edit}`}>Report</Link>
+            <Danger label="Block">
+              <form action={blockPerson.bind(null, person.id)} className="section">
+                <p className="soft">You and {person.name} will not see each other’s profiles, pets or reviews while logged in, and any follows between you end. You can undo this in settings.</p>
+                <div><button className="button danger">Block {person.name}</button></div>
+              </form>
+            </Danger>
+          </div>
+        )}
       </main>
     </>
   );

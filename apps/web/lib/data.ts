@@ -213,6 +213,32 @@ export async function getMyMeeting(id: string): Promise<MeetingCard | null> {
   return (await toMeetingCards(rows))[0] ?? null;
 }
 
+/** People the viewer has blocked. Their profiles are hidden, so the database lists them specially. */
+export async function getBlocked(): Promise<{ id: string; username: string; name: string }[]> {
+  return must(await (await db()).rpc("my_blocks")).map((p) => ({ id: p.id, username: p.username, name: p.display_name }));
+}
+
+export type ReportKind = "person" | "pet" | "review";
+/** Something the viewer can see and report, and whose it is. Never their own. */
+export async function getReportTarget(kind: unknown, id: unknown): Promise<{ kind: ReportKind; id: string; title: string; person: Person } | null> {
+  if (typeof id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
+  const [client, viewer] = [await db(), await getUserId()];
+  const found = (title: string, row: PersonRow) => (row.id === viewer ? null : { kind: kind as ReportKind, id, title, person: toPerson(row) });
+  if (kind === "person") {
+    const [row] = must(await client.from("profiles").select(PERSON).eq("id", id));
+    return row ? found(row.display_name, row) : null;
+  }
+  if (kind === "pet") {
+    const [row] = must(await client.from("animals").select(`name, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const).eq("id", id));
+    return row ? found(row.name, row.owner) : null;
+  }
+  if (kind === "review") {
+    const [row] = must(await client.from("meetings").select(MEETING).eq("id", id));
+    return row ? found(`${row.person.display_name}’s review of ${row.animal.name}`, row.person) : null;
+  }
+  return null;
+}
+
 export const getProfile = cache(async (username: string) => {
   const [client, viewer] = [await db(), await getUserId()];
   const row = must(await client.from("profiles").select(PERSON).eq("username", username).limit(1))[0];
@@ -236,6 +262,7 @@ export const getProfile = cache(async (username: string) => {
   return {
     person,
     isViewer,
+    signedIn: viewer !== null,
     following: follow ? must(follow).length > 0 : false,
     stats: {
       animals: met.length,
