@@ -1,6 +1,6 @@
 # Catboxd
 
-Rate every cat you meet. Dogs too.
+Catboxd is a social media app for rating, reviewing and posting pictures of your friends' cats. Dogs too.
 
 - `apps/web`: the website (Next.js, React, TypeScript)
 - `packages/shared`: rating and form rules, shared with the future Android app
