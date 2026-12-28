@@ -1,6 +1,6 @@
 "use server";
 
-import { parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput } from "@catboxd/shared";
+import { MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { store } from "./store";
@@ -62,11 +62,11 @@ export async function logMeeting(animalId: string, _: MeetingFormState, form: Fo
   const s = store();
   const animal = s.animals.find((a) => a.id === animalId);
   if (!animal) return { errors: { form: "This animal is no longer here." } };
-  if (animal.ownerId === s.viewerId) return { errors: { form: "You cannot rate your own pet. We know." } };
-  const parsed = parseMeeting(
-    { rating: text(form, "rating"), metOn: text(form, "metOn"), review: text(form, "review") },
-    form.getAll("traits").filter((t) => typeof t === "string"),
-  );
+  const parsed = parseMeeting({
+    rating: text(form, "rating"),
+    metOn: text(form, "metOn"),
+    review: text(form, "review"),
+  });
   const { photo, error } = readPhoto(form);
   if (!parsed.ok || error) {
     return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(error ? { photo: error } : {}) } };
@@ -89,6 +89,16 @@ export async function toggleFollow(personId: string) {
   const i = s.follows.findIndex((f) => f.followerId === s.viewerId && f.followedId === personId);
   if (i >= 0) s.follows.splice(i, 1);
   else s.follows.push({ followerId: s.viewerId, followedId: personId });
+  revalidatePath("/", "layout");
+}
+
+export async function toggleFavorite(animalId: string) {
+  const s = store();
+  if (!s.animals.some((a) => a.id === animalId)) return;
+  const mine = s.favorites.filter((f) => f.userId === s.viewerId);
+  const existing = mine.find((f) => f.animalId === animalId);
+  if (existing) s.favorites.splice(s.favorites.indexOf(existing), 1);
+  else if (mine.length < MAX_FAVORITES) s.favorites.push({ userId: s.viewerId, animalId });
   revalidatePath("/", "layout");
 }
 

@@ -26,8 +26,6 @@
 .intro { display: flex; flex-direction: column; gap: 12px; }
 .intro h1 { font-size: clamp(2.5rem, 5vw, 3.375rem); font-weight: 700; }
 .about { font: 400 1.25rem/1.5 var(--serif); max-width: 40ch; overflow-wrap: anywhere; }
-.traits { display: flex; flex-wrap: wrap; gap: 8px; }
-.traits li { padding: 4px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); font-size: .9375rem; }
 .rate { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .rate h2, .claim h2 { font-size: 1.25rem; font-weight: 600; }
 .claim { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
@@ -41,7 +39,7 @@
 .stats { display: flex; text-align: center; }
 .stats div { display: flex; flex-direction: column-reverse; padding-inline: 20px; border-left: 1px solid var(--line); }
 .stats dd { font: 600 2rem/1.1 var(--serif); }
-.top { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(130px, 21%), 1fr)); gap: 14px; }
+.posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(130px, 21%), 1fr)); gap: 14px; }
 .month { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .month h3 { width: 92px; padding-top: 16px; color: var(--text-muted); font-size: 1.125rem; font-weight: 600; }
 .month ul { flex: 1 1 300px; min-width: 0; }
@@ -68,10 +66,6 @@
 .form > :last-child { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .log { width: 100%; max-width: 520px; margin-inline: auto; padding-inline: 20px; }
 .logTop { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips label { display: flex; align-items: center; min-height: 44px; padding: 0 13px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); cursor: pointer; }
-.chips label:has(:checked) { border-color: var(--accent); background: var(--selected); }
-.chips label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
 .centre { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
 .signup { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 72px; min-height: 100vh; padding-block: 48px; }

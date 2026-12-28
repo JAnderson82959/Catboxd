@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Paws } from "@/components/paws";
+import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFollow } from "@/lib/actions";
 import { getProfile, type MeetingCard } from "@/lib/data";
-import { dayOfMonth, monthName, monthYear, plural } from "@/lib/format";
+import { dayOfMonth, monthName, monthYear } from "@/lib/format";
 import styles from "../../pages.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
@@ -25,7 +25,7 @@ function byMonth(diary: MeetingCard[]) {
 export default async function Profile({ params }: PageProps<"/u/[username]">) {
   const found = await getProfile((await params).username);
   if (!found) notFound();
-  const { person, isViewer, following, stats, top, diary, histogram, pets, bothMet } = found;
+  const { person, isViewer, following, stats, favorites, diary, histogram, pets, bothMet } = found;
   const thisYear = new Date().getUTCFullYear().toString();
   return (
     <>
@@ -50,10 +50,18 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
         </div>
         <div className="columns">
           <div className="stack">
-            {top.length > 0 && (
+            {(isViewer || pets.length > 0) && (
               <section className="section">
-                <Heading>Top four</Heading>
-                <div className={styles.top}>{top.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
+                <Heading link={isViewer ? { href: "/animals/new", label: "Add a pet" } : undefined}>Pets</Heading>
+                {pets.length === 0 && <p className="soft">You have not added any pets.</p>}
+                <div className={styles.posters}>{pets.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
+              </section>
+            )}
+            {(isViewer || favorites.length > 0) && (
+              <section className="section">
+                <Heading>Favorites</Heading>
+                {favorites.length === 0 && <p className="soft">Choose up to three from any animal’s page.</p>}
+                <div className={styles.posters}>{favorites.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
               </section>
             )}
             <section className="section">
@@ -72,7 +80,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                             <span className={styles.serif}>{m.animal.name}</span>
                             {m.review && <span className={`muted ${styles.note}`}>{m.review}</span>}
                           </span>
-                          <Paws value={m.rating} />
+                          <Stars value={m.rating} />
                         </Link>
                       </li>
                     ))}
@@ -83,17 +91,6 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
           </div>
           <aside className="stack">
             <section className="section"><Heading>Ratings</Heading><RatingsChart counts={histogram} /></section>
-            {(isViewer || pets.length > 0) && (
-              <section className="section">
-                <Heading link={isViewer ? { href: "/animals/new", label: "Add a pet" } : undefined}>Lives with</Heading>
-                {pets.map((a) => (
-                  <Link key={a.id} href={`/animals/${a.slug}`} className={styles.pet}>
-                    <span className={styles.thumb}><Poster animal={a} /></span>
-                    <span><span className={styles.serif}>{a.name}</span><br /><span className="muted">{a.looks}<br />{plural(a.ratings, "rating")}</span></span>
-                  </Link>
-                ))}
-              </section>
-            )}
             {bothMet.length > 0 && (
               <section className="section">
                 <Heading>You both met</Heading>
@@ -102,8 +99,8 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                     <Poster animal={animal} />
                     <span>
                       <span className={styles.serif}>{animal.name}</span>
-                      <span className={styles.row} style={{ fontSize: ".9375rem" }}><Paws value={theirs} />{person.name}</span>
-                      <span className={styles.row} style={{ fontSize: ".9375rem" }}><Paws value={yours} />You</span>
+                      <span className={styles.row} style={{ fontSize: ".9375rem" }}><Stars value={theirs} />{person.name}</span>
+                      <span className={styles.row} style={{ fontSize: ".9375rem" }}><Stars value={yours} />You</span>
                     </span>
                   </Link>
                 ))}

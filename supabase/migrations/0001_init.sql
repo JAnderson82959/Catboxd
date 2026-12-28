@@ -37,9 +37,6 @@ create table public.meetings (
   met_on date not null,
   rating numeric(2, 1) not null check (rating between 0.5 and 5 and rating * 2 = trunc(rating * 2)),
   review text not null default '' check (char_length(review) <= 2000),
-  traits text[] not null default '{}' check (
-    traits <@ array['Lap cat','Headbutts','Slow blinks','Aloof','Loud','Food thief','Zoomies','Good listener']
-  ),
   photo_path text,
   created_at timestamptz not null default now()
 );
@@ -54,6 +51,16 @@ create table public.follows (
   check (follower_id <> followed_id)
 );
 create index on public.follows (followed_id);
+
+-- Three numbered places, so nobody can have more than three favorites.
+create table public.favorites (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  position smallint not null check (position between 1 and 3),
+  animal_id uuid not null references public.animals (id) on delete cascade,
+  primary key (user_id, position),
+  unique (user_id, animal_id)
+);
+create index on public.favorites (animal_id);
 
 create table public.likes (
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -157,17 +164,18 @@ revoke all on all tables in schema public from anon, authenticated;
 revoke execute on function public.decide_claim(uuid, boolean), public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.decide_claim(uuid, boolean) to authenticated;
 
-grant select on public.profiles, public.animals, public.meetings, public.follows, public.likes, public.animal_stats
+grant select on public.profiles, public.animals, public.meetings, public.follows, public.likes, public.favorites, public.animal_stats
   to anon, authenticated;
 grant select on public.claims, public.blocks to authenticated;
 grant update (display_name, bio) on public.profiles to authenticated;
 grant insert (slug, name, species, looks, about, area, owner_id, added_by, photo_path) on public.animals to authenticated;
 -- owner_id is left out on purpose: ownership only changes through decide_claim.
 grant update (name, looks, about, area, photo_path) on public.animals to authenticated;
-grant delete on public.animals, public.meetings, public.follows, public.likes, public.blocks to authenticated;
-grant insert (user_id, animal_id, met_on, rating, review, traits, photo_path) on public.meetings to authenticated;
-grant update (met_on, rating, review, traits, photo_path) on public.meetings to authenticated;
+grant delete on public.animals, public.meetings, public.follows, public.likes, public.favorites, public.blocks to authenticated;
+grant insert (user_id, animal_id, met_on, rating, review, photo_path) on public.meetings to authenticated;
+grant update (met_on, rating, review, photo_path) on public.meetings to authenticated;
 grant insert (follower_id, followed_id) on public.follows to authenticated;
+grant insert (user_id, position, animal_id) on public.favorites to authenticated;
 grant insert (user_id, meeting_id) on public.likes to authenticated;
 grant insert (animal_id, claimant_id) on public.claims to authenticated;
 grant insert (blocker_id, blocked_id) on public.blocks to authenticated;
@@ -177,6 +185,7 @@ alter table public.profiles enable row level security;
 alter table public.animals enable row level security;
 alter table public.meetings enable row level security;
 alter table public.follows enable row level security;
+alter table public.favorites enable row level security;
 alter table public.likes enable row level security;
 alter table public.claims enable row level security;
 alter table public.blocks enable row level security;
@@ -198,12 +207,12 @@ create policy "owners delete pets" on public.animals for delete to authenticated
   using (owner_id = (select auth.uid()));
 
 create policy "meetings are public" on public.meetings for select using (not public.is_blocked(user_id));
-create policy "log your own meetings, not your own pets" on public.meetings for insert to authenticated
+create policy "log your own meetings" on public.meetings for insert to authenticated
   with check (
     user_id = (select auth.uid())
     and met_on <= current_date + 1
     and exists (select 1 from public.animals a
-                where a.id = animal_id and a.owner_id is distinct from (select auth.uid()))
+                where a.id = animal_id)
   );
 create policy "edit your own meetings" on public.meetings for update to authenticated
   using (user_id = (select auth.uid()))
@@ -216,6 +225,12 @@ create policy "follow people" on public.follows for insert to authenticated
   with check (follower_id = (select auth.uid()) and not public.is_blocked(followed_id));
 create policy "unfollow people" on public.follows for delete to authenticated
   using (follower_id = (select auth.uid()));
+
+create policy "favorites are public" on public.favorites for select using (not public.is_blocked(user_id));
+create policy "choose your favorites" on public.favorites for insert to authenticated
+  with check (user_id = (select auth.uid()) and exists (select 1 from public.animals a where a.id = animal_id));
+create policy "remove your favorites" on public.favorites for delete to authenticated
+  using (user_id = (select auth.uid()));
 
 create policy "likes are public" on public.likes for select using (true);
 create policy "like reviews you can see" on public.likes for insert to authenticated

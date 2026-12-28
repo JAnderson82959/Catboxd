@@ -3,19 +3,8 @@
 
 export type Species = "cat" | "dog";
 
-export const TRAITS = [
-  "Lap cat",
-  "Headbutts",
-  "Slow blinks",
-  "Aloof",
-  "Loud",
-  "Food thief",
-  "Zoomies",
-  "Good listener",
-] as const;
-export type Trait = (typeof TRAITS)[number];
-
 export const MAX_RATING = 5;
+export const MAX_FAVORITES = 3;
 export const LIMITS = { name: 40, looks: 80, area: 60, about: 400, review: 2000 } as const;
 
 export interface Rated {
@@ -46,7 +35,7 @@ export function averageRating(ratings: readonly number[]): number | null {
   return ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
 }
 
-/** Ten buckets: half a paw up to five paws. */
+/** Ten buckets: half a star up to five stars. */
 export function histogram(ratings: readonly number[]): number[] {
   const buckets = new Array<number>(10).fill(0);
   for (const r of ratings) if (isValidRating(r)) buckets[r * 2 - 1] += 1;
@@ -55,18 +44,6 @@ export function histogram(ratings: readonly number[]): number[] {
 
 export function roundToHalf(value: number): number {
   return Math.round(value * 2) / 2;
-}
-
-const VERDICTS = [
-  "Tap a paw to rate",
-  "We did not get along",
-  "Polite distance",
-  "A decent animal",
-  "Excellent company",
-  "Perfect. No notes.",
-];
-export function verdict(rating: number): string {
-  return VERDICTS[rating === 0 ? 0 : Math.max(1, Math.floor(rating))];
 }
 
 export function slugify(name: string): string {
@@ -118,19 +95,16 @@ export interface MeetingInput {
   rating: number;
   metOn: string;
   review: string;
-  traits: Trait[];
 }
 export function parseMeeting(
   raw: Raw,
-  rawTraits: readonly string[],
   now: Date = new Date(),
 ): Result<MeetingInput, keyof MeetingInput> {
   const errors: Errors<keyof MeetingInput> = {};
   const rating = Number(raw.rating);
   const metOn = clean(raw.metOn);
   const review = clean(raw.review);
-  const traits = TRAITS.filter((t) => rawTraits.includes(t));
-  if (!isValidRating(rating)) errors.rating = "Choose a rating from half a paw to five paws.";
+  if (!isValidRating(rating)) errors.rating = "Choose a rating from half a star to five stars.";
   // The server may be a day behind the person's clock, so allow one day ahead.
   const latest = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
   const parsed = new Date(`${metOn}T00:00:00Z`);
@@ -138,9 +112,9 @@ export function parseMeeting(
     /^\d{4}-\d{2}-\d{2}$/.test(metOn) &&
     !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === metOn;
-  if (!real) errors.metOn = "Enter the date you met.";
+  if (!real) errors.metOn = "Enter a date.";
   else if (metOn > latest) errors.metOn = "That date is in the future.";
   if (review.length > LIMITS.review) errors.review = tooLong(LIMITS.review);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { rating, metOn, review, traits } };
+  return { ok: true, value: { rating, metOn, review } };
 }

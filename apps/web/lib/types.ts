@@ -1,4 +1,4 @@
-import type { Species, Trait } from "@catboxd/shared";
+import type { Species } from "@catboxd/shared";
 
 export interface Person {
   id: string;
@@ -26,7 +26,6 @@ export interface Meeting {
   metOn: string;
   rating: number;
   review: string;
-  traits: Trait[];
   photo: string | null;
   createdAt: number;
 }

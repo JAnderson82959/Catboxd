@@ -1,5 +1,5 @@
 import "server-only";
-import { averageRating, histogram, latestPerPerson, type Species } from "@catboxd/shared";
+import { averageRating, histogram, latestPerPerson, MAX_FAVORITES, type Species } from "@catboxd/shared";
 import { store } from "./store";
 import type { Animal, Meeting, Person } from "./types";
 
@@ -91,15 +91,15 @@ export async function getAnimal(slug: string) {
   if (!found) return null;
   const meetings = s.meetings.filter((m) => m.animalId === found.id).sort(byNewest);
   const latest = latestPerPerson(meetings);
-  const counts = new Map<string, number>();
-  for (const t of meetings.flatMap((m) => m.traits)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const mine = s.favorites.filter((f) => f.userId === s.viewerId);
   return {
     animal: toAnimalCard(found),
     isOwner: found.ownerId === s.viewerId,
     claimed: s.claims.some((c) => c.animalId === found.id && c.claimantId === s.viewerId),
     reviews: meetings.filter((m) => m.review).map(toMeetingCard),
     histogram: histogram(latest.map((m) => m.rating)),
-    traits: [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t),
+    favorite: mine.some((f) => f.animalId === found.id),
+    favoritesFull: mine.length >= MAX_FAVORITES,
     viewerRating: latest.find((m) => m.userId === s.viewerId)?.rating ?? 0,
   };
 }
@@ -127,10 +127,10 @@ export async function getProfile(username: string) {
       cats: met.filter((m) => m.animal.species === "cat").length,
       dogs: met.filter((m) => m.animal.species === "dog").length,
     },
-    top: [...met].sort((a, b) => b.rating - a.rating).slice(0, 4).map((m) => m.animal),
+    favorites: s.favorites.filter((f) => f.userId === who.id).map((f) => s.animals.find((a) => a.id === f.animalId)!),
     diary,
     histogram: histogram(met.map((m) => m.rating)),
-    pets: s.animals.filter((a) => a.ownerId === who.id).map(toAnimalCard),
+    pets: s.animals.filter((a) => a.ownerId === who.id),
     bothMet: isViewer
       ? []
       : met.filter((m) => mine.has(m.animalId)).map((m) => ({ animal: m.animal, theirs: m.rating, yours: mine.get(m.animalId)! })),

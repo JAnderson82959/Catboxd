@@ -1,6 +1,6 @@
 "use client";
 
-import { LIMITS, TRAITS, verdict } from "@catboxd/shared";
+import { LIMITS } from "@catboxd/shared";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { PhotoInput } from "@/components/photo";
 import { RatingInput } from "@/components/rating";
@@ -30,22 +30,15 @@ export function LogForm({ animalId, rating: initial, poster }: { animalId: strin
       <div className={styles.logTop}>{poster}<PhotoInput label="Add your photo" ratio="auto" error={errors.photo} /></div>
       <div className={styles.centre}>
         <RatingInput name="rating" value={rating} onChange={setRating} width={260} />
-        <p className="soft" aria-live="polite">{verdict(rating)}</p>
         {errors.rating && <p className="error" role="alert">{errors.rating}</p>}
       </div>
-      <fieldset className="field">
-        <legend className="visually-hidden">What were they like?</legend>
-        <div className={styles.chips}>
-          {TRAITS.map((t) => <label key={t}><input type="checkbox" name="traits" value={t} className="visually-hidden" />{t}</label>)}
-        </div>
-      </fieldset>
       <div className="field">
         <label htmlFor="review">Your review</label>
         <textarea id="review" name="review" maxLength={LIMITS.review} className="input" />
         {errors.review && <p className="error" role="alert">{errors.review}</p>}
       </div>
       <div className={`${styles.row} ${styles.between}`}>
-        <label htmlFor="metOn" className="label">Met on</label>
+        <label htmlFor="metOn" className="label">Date</label>
         <input id="metOn" name="metOn" type="date" defaultValue={today()} suppressHydrationWarning className="input" style={{ width: "auto" }} />
       </div>
       {errors.metOn && <p className="error" role="alert">{errors.metOn}</p>}

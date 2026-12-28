@@ -1,5 +1,4 @@
 import "server-only";
-import type { Trait } from "@catboxd/shared";
 import type { Animal, Meeting, Person } from "./types";
 
 // Sample data held in memory until Supabase is connected. It resets whenever
@@ -12,6 +11,7 @@ export interface Store {
   meetings: Meeting[];
   follows: { followerId: string; followedId: string }[];
   likes: { userId: string; meetingId: string }[];
+  favorites: { userId: string; animalId: string }[]; // in the order chosen
   claims: { animalId: string; claimantId: string }[];
   nextId: number;
 }
@@ -67,34 +67,35 @@ function seed(): Store {
     animal("beans", "Professor Beans", "cat", "victor", "Tuxedo", "Tenured. Office hours are 3am to 5am."),
   ];
 
-  type Row = [who: string, animal: string, days: number, rating: number, review?: string, traits?: Trait[]];
+  type Row = [who: string, animal: string, days: number, rating: number, review?: string];
   const rows: Row[] = [
-    ["priya", "miso", 0, 5, "Fell asleep on my coat within a minute. I missed my train and regret nothing.", ["Lap cat"]],
-    ["marcus", "beans", 0, 3.5, "Allowed exactly two pets, then filed a complaint. Distinguished. Would be judged again.", ["Aloof"]],
-    ["noor", "biscuit", 1, 4.5, "Leaned on me until I sat down. Then sat on me.", ["Headbutts"]],
+    ["priya", "miso", 0, 5, "Fell asleep on my coat within a minute. I missed my train and regret nothing."],
+    ["marcus", "beans", 0, 3.5, "Allowed exactly two pets, then filed a complaint. Distinguished. Would be judged again."],
+    ["noor", "biscuit", 1, 4.5, "Leaned on me until I sat down. Then sat on me."],
     ["priya", "olive", 1, 4],
-    ["theo", "waffles", 2, 5, "Brought me a sock. It was not my sock. A flawless opening act.", ["Food thief"]],
-    ["jo", "miso", 1, 5, "Met again, at Hana’s. He remembered my sandwich, not me.", ["Lap cat", "Food thief"]],
-    ["jo", "pickle", 7, 3.5, "Hid, then did not.", ["Aloof"]],
-    ["theo", "miso", 9, 4, "Stole a prawn directly from my fork. One paw off for the eye contact.", ["Food thief"]],
+    ["theo", "waffles", 2, 5, "Brought me a sock. It was not my sock. A flawless opening act."],
+    ["jo", "miso", 1, 5, "Met again, at Hana’s. He remembered my sandwich, not me."],
+    ["jo", "pickle", 7, 3.5, "Hid, then did not."],
+    ["theo", "miso", 9, 4, "Stole a prawn directly from my fork. One star off for the eye contact."],
     ["priya", "pickle", 14, 4.5],
     ["jo", "biscuit", 15, 4.5],
-    ["noor", "miso", 22, 4.5, "Third meeting. He pretended not to know me, then sat on my foot for an hour.", ["Slow blinks"]],
-    ["jo", "admiral", 26, 4, "Let me walk beside him for one whole pier. I was not invited to speak.", ["Aloof"]],
+    ["noor", "miso", 22, 4.5, "Third meeting. He pretended not to know me, then sat on my foot for an hour."],
+    ["jo", "admiral", 26, 4, "Let me walk beside him for one whole pier. I was not invited to speak."],
     ["jo", "waffles", 34, 5],
     ["priya", "miso", 36, 4.5],
-    ["marcus", "admiral", 5, 3, "Took my chip, dropped it, looked at me as if I had done that.", ["Food thief"]],
-    ["noor", "dumpling", 3, 4.5, "Like holding a warm loaf that disapproves of you.", ["Lap cat"]],
+    ["marcus", "admiral", 5, 3, "Took my chip, dropped it, looked at me as if I had done that."],
+    ["noor", "dumpling", 3, 4.5, "Like holding a warm loaf that disapproves of you."],
     ["theo", "dumpling", 4, 4],
     ["jo", "beans", 49, 3],
-    ["priya", "admiral", 50, 5, "Sat on my foot and faced the sea. We are both captains now.", ["Slow blinks"]],
+    ["priya", "admiral", 50, 5, "Sat on my foot and faced the sea. We are both captains now."],
     ["priya", "waffles", 55, 4],
     ["jo", "olive", 57, 4.5],
     ["noor", "admiral", 6, 4],
+    ["jo", "dumpling", 12, 5, "Mine, so I am biased. Still five stars."],
   ];
   const meetings = rows.map(
-    ([userId, animalId, days, rating, review = "", traits = []], i): Meeting => ({
-      id: `m${i}`, userId, animalId, metOn: daysAgo(days), rating, review, traits, photo: null, createdAt: -i,
+    ([userId, animalId, days, rating, review = ""], i): Meeting => ({
+      id: `m${i}`, userId, animalId, metOn: daysAgo(days), rating, review, photo: null, createdAt: -i,
     }),
   );
   return {
@@ -104,6 +105,7 @@ function seed(): Store {
     meetings,
     follows: ["priya", "marcus", "noor", "theo"].map((followedId) => ({ followerId: "jo", followedId })),
     likes: [["priya", "m1"], ["noor", "m0"], ["theo", "m0"], ["hana", "m0"], ["jo", "m4"], ["priya", "m4"]].map(([userId, meetingId]) => ({ userId, meetingId })),
+    favorites: [["jo", "miso"], ["jo", "waffles"], ["jo", "admiral"], ["priya", "admiral"], ["priya", "miso"], ["priya", "pickle"], ["noor", "miso"], ["noor", "dumpling"], ["theo", "waffles"]].map(([userId, animalId]) => ({ userId, animalId })),
     claims: [],
     nextId: 1,
   };

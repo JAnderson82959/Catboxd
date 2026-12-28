@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
-import { AveragePaws, Header, Heading, Poster } from "@/components/ui";
+import { AverageStars, Header, Heading, Poster } from "@/components/ui";
 import { listAnimals, type AnimalFilters } from "@/lib/data";
 import { plural } from "@/lib/format";
 import styles from "../pages.module.css";
@@ -66,7 +66,7 @@ export default async function Browse({ searchParams }: PageProps<"/animals">) {
             {animals.map((a) => (
               <Link key={a.id} href={`/animals/${a.slug}`}>
                 <Poster animal={a} />
-                <span className={`${styles.row} muted`}><AveragePaws average={a.average} />{a.ratings ? plural(a.ratings, "rating") : "Not rated yet"}</span>
+                <span className={`${styles.row} muted`}><AverageStars average={a.average} />{a.ratings ? plural(a.ratings, "rating") : "Not rated yet"}</span>
                 <span>{a.owner ? `Lives with ${a.owner.name}` : "Local"}</span>
               </Link>
             ))}

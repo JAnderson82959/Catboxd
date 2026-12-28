@@ -4,7 +4,7 @@ import { averageRating, histogram, isValidRating, latestPerPerson, parseAnimal, 
 
 const now = new Date("2026-12-28T12:00:00Z");
 
-test("ratings go from half a paw to five, in halves", () => {
+test("ratings go from half a star to five, in halves", () => {
   for (const ok of [0.5, 3.5, 5]) assert.ok(isValidRating(ok));
   for (const bad of [0, 5.5, 3.3, -1, NaN, Infinity]) assert.ok(!isValidRating(bad));
 });
@@ -41,12 +41,11 @@ test("a pet's area is dropped and a local's area cannot be an address", () => {
   assert.ok(!parseAnimal({ home: "pet", species: "ferret", name: " " }).ok);
 });
 
-test("meetings need a real, past date and known traits", () => {
-  const good = parseMeeting({ rating: "4.5", metOn: "2026-12-28" }, ["Loud", "Evil"], now);
+test("meetings need a valid rating and a real, past date", () => {
+  const good = parseMeeting({ rating: "4.5", metOn: "2026-12-28" }, now);
   assert.ok(good.ok);
-  assert.deepEqual(good.value.traits, ["Loud"]);
   for (const metOn of ["2026-02-30", "2027-01-05", "", "yesterday"]) {
-    assert.ok(!parseMeeting({ rating: "4", metOn }, [], now).ok, metOn);
+    assert.ok(!parseMeeting({ rating: "4", metOn }, now).ok, metOn);
   }
-  assert.ok(!parseMeeting({ rating: "0", metOn: "2026-12-01" }, [], now).ok);
+  assert.ok(!parseMeeting({ rating: "0", metOn: "2026-12-01" }, now).ok);
 });

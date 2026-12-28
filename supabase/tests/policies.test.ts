@@ -59,8 +59,8 @@ test("you cannot add someone else's pet or act as someone else", async () => {
   await denied(as(JO, log, [PRIYA, miso, "2026-01-01", 4]));
 });
 
-test("you cannot rate your own pet, use a bad rating or log the future", async () => {
-  await denied(as(HANA, log, [HANA, miso, "2026-01-01", 5]));
+test("you can rate your own pet, but not with a bad rating or in the future", async () => {
+  await as(HANA, log, [HANA, miso, "2026-01-01", 3]);
   await denied(as(JO, log, [JO, miso, "2999-01-01", 5]));
   await assert.rejects(as(JO, log, [JO, miso, "2026-01-01", 3.3]), /check constraint/);
 });
@@ -70,8 +70,19 @@ test("averages use each person's latest rating", async () => {
   await as(JO, log, [JO, miso, "2026-02-01", 5]);
   await as(PRIYA, log, [PRIYA, miso, "2026-01-05", 4]);
   const [s] = await as<{ ratings: number; average: string }>(null, "select * from animal_stats where animal_id = $1", [miso]);
-  assert.equal(s.ratings, 2);
-  assert.equal(Number(s.average), 4.5);
+  // Hana 3, Jo 5 (not 1), Priya 4.
+  assert.equal(s.ratings, 3);
+  assert.equal(Number(s.average), 4);
+});
+
+test("favorites stop at three, and are only yours to change", async () => {
+  const add = "insert into favorites (user_id, position, animal_id) values ($1, $2, $3)";
+  await as(JO, add, [JO, 1, miso]);
+  await assert.rejects(as(JO, add, [JO, 2, miso]), /unique constraint/);
+  await assert.rejects(as(JO, add, [JO, 4, admiral]), /check constraint/);
+  await denied(as(JO, add, [PRIYA, 1, miso]));
+  await as(PRIYA, "delete from favorites");
+  assert.equal((await as(null, "select * from favorites")).length, 1);
 });
 
 test("only owners and adders edit, and nobody edits ownership directly", async () => {

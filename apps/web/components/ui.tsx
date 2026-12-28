@@ -3,8 +3,11 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { getViewer } from "@/lib/data";
 import type { Animal, Person } from "@/lib/types";
-import { PAW, Paws } from "./paws";
+import { Stars } from "./stars";
 import styles from "./ui.module.css";
+
+const PAW =
+  "M12 12c-3.2 0-6 3-6 5.8C6 20 7.6 21 9.3 21c1 0 1.8-.5 2.7-.5s1.7.5 2.7.5c1.7 0 3.3-1 3.3-3.2C18 15 15.2 12 12 12zM4.2 8a2 2.6 0 1 0 .01 0zM9 3a2 2.7 0 1 0 .01 0zM15 3a2 2.7 0 1 0 .01 0zM19.8 8a2 2.6 0 1 0 .01 0z";
 
 const COLOURS = ["#4a3f63", "#8c4a66", "#3f6687", "#6b5a2c", "#3d6b57", "#7a4a35"];
 export function Avatar({ person, size = 28 }: { person: Person; size?: number }) {
@@ -88,13 +91,13 @@ export function RatingsChart({ counts }: { counts: number[] }) {
   const summary = counts.map((n, i) => (n ? `${n} gave ${(i + 1) / 2}` : "")).filter(Boolean).join(", ");
   return (
     <div>
-      <div className={styles.chart} role="img" aria-label={total ? `Ratings in paws: ${summary}` : "No ratings yet"}>
+      <div className={styles.chart} role="img" aria-label={total ? `Ratings in stars: ${summary}` : "No ratings yet"}>
         {counts.map((n, i) => <span key={i} style={{ height: `${(n / max) * 100}%` }} />)}
       </div>
-      <div aria-hidden className={styles.axis}><span>Half a paw</span><span>5 paws</span></div>
+      <div aria-hidden className={styles.axis}><span>½ star</span><span>5 stars</span></div>
     </div>
   );
 }
 
-export const AveragePaws = ({ average, width }: { average: number | null; width?: number }) =>
-  average === null ? null : <Paws value={roundToHalf(average)} width={width} />;
+export const AverageStars = ({ average, width }: { average: number | null; width?: number }) =>
+  average === null ? null : <Stars value={roundToHalf(average)} width={width} />;

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LikeButton } from "@/components/like";
-import { Paws } from "@/components/paws";
+import { Stars } from "@/components/stars";
 import { RatePanel } from "@/components/rating";
-import { Avatar, AveragePaws, Header, Heading, Poster, RatingsChart } from "@/components/ui";
-import { claimAnimal } from "@/lib/actions";
+import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
+import { claimAnimal, toggleFavorite } from "@/lib/actions";
 import { getAnimal } from "@/lib/data";
 import { plural, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/animals/[slug]">)
 export default async function AnimalPage({ params }: PageProps<"/animals/[slug]">) {
   const found = await getAnimal((await params).slug);
   if (!found) notFound();
-  const { animal, isOwner, claimed, reviews, histogram, traits, viewerRating } = found;
+  const { animal, isOwner, claimed, reviews, histogram, favorite, favoritesFull, viewerRating } = found;
   const photo = animal.photo?.endsWith(".svg") ? null : animal.photo;
   const backdrop = animal.backdrop ?? photo;
   return (
@@ -44,7 +44,6 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
               )}
             </p>
             {animal.about && <p className={styles.about}>{animal.about}</p>}
-            {traits.length > 0 && <ul aria-label="Known for" className={styles.traits}>{traits.map((t) => <li key={t}>{t}</li>)}</ul>}
           </div>
           {!animal.owner && (
             <section className={`panel ${styles.claim}`}>
@@ -68,7 +67,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
                 <div>
                   <div className={styles.row}>
                     <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
-                    <Paws value={m.rating} /><span className="muted">Met {shortDate(m.metOn)}</span>
+                    <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
                   </div>
                   <p className="review">{m.review}</p>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -81,11 +80,14 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
         </div>
         <aside className={styles.animalSide}>
           <div className={`panel ${styles.rate}`}>
-            {isOwner ? (
-              <p className="soft">This is your pet, so rating is left to everyone else.</p>
-            ) : (
-              <><h2>Met {animal.name}?</h2><RatePanel key={viewerRating} slug={animal.slug} initial={viewerRating} /></>
-            )}
+            <h2>Rate {animal.name}</h2>
+            <RatePanel key={viewerRating} slug={animal.slug} initial={viewerRating} />
+            <form action={toggleFavorite.bind(null, animal.id)} style={{ width: "100%" }}>
+              <button className="button quiet" aria-pressed={favorite} disabled={favoritesFull && !favorite} style={{ width: "100%" }}>
+                {favorite ? "Remove from favorites" : "Add to favorites"}
+              </button>
+            </form>
+            {favoritesFull && !favorite && <p className="muted">You already have three favorites. Remove one to add another.</p>}
           </div>
           <section className="section">
             <Heading>Ratings</Heading>
@@ -93,7 +95,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
             {animal.average !== null && (
               <div className={styles.average}>
                 <strong>{animal.average.toFixed(1)}</strong>
-                <div><AveragePaws average={animal.average} width={90} /><span className="muted">{plural(animal.ratings, "rating")}</span></div>
+                <div><AverageStars average={animal.average} width={90} /><span className="muted">{plural(animal.ratings, "rating")}</span></div>
               </div>
             )}
           </section>

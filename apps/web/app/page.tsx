@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/like";
-import { Paws } from "@/components/paws";
+import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster } from "@/components/ui";
 import { getFeed } from "@/lib/data";
 import { plural, relativeDay } from "@/lib/format";
@@ -22,7 +22,7 @@ export default async function Feed() {
                 <Link href={`/u/${m.person.username}`} className={`${styles.row} ${styles.strong}`}>
                   <Avatar person={m.person} size={26} />{m.person.name}
                 </Link>
-                <span className={`${styles.row} ${styles.between} muted`}><Paws value={m.rating} />{relativeDay(m.metOn)}</span>
+                <span className={`${styles.row} ${styles.between} muted`}><Stars value={m.rating} />{relativeDay(m.metOn)}</span>
               </li>
             ))}
           </ul>
@@ -36,7 +36,7 @@ export default async function Feed() {
                 <div>
                   <h3><Link href={`/animals/${m.animal.slug}`}>{m.animal.name}</Link></h3>
                   <div className={styles.row}>
-                    <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link><Paws value={m.rating} />
+                    <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link><Stars value={m.rating} />
                   </div>
                   <p className="review">{m.review}</p>
                   <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />

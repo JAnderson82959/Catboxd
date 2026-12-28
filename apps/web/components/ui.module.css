@@ -23,10 +23,10 @@
 .blank { position: absolute; inset: 40% 28% auto; color: var(--control-line); }
 .name { position: absolute; inset: 6cqw 5cqw auto; color: #f7efe2; font-family: var(--serif); font-weight: 600; line-height: 1.02; text-align: center; overflow-wrap: anywhere; }
 
-.paws { display: block; width: var(--width); height: auto; flex: none; }
+.stars { display: block; width: var(--width); height: auto; flex: none; }
 .rater { position: relative; width: var(--width); max-width: 100%; }
-.rater .paws { width: 100%; }
-/* Shifted a quarter paw left, so touching any part of a half selects it. */
+.rater .stars { width: 100%; }
+/* Shifted a quarter star left, so touching any part of a half selects it. */
 .range { appearance: none; position: absolute; left: -5%; top: -6px; width: 105%; height: calc(100% + 12px); margin: 0; background: transparent; cursor: pointer; }
 .range::-webkit-slider-runnable-track { height: 100%; background: transparent; }
 .range::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; background: transparent; border: 0; }
