@@ -1,25 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { averageRating, histogram, isValidRating, latestPerPerson, parseAnimal, parseMeeting, roundToHalf, slugify } from "./index.ts";
+import { histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
 test("ratings go from half a star to five, in halves", () => {
   for (const ok of [0.5, 3.5, 5]) assert.ok(isValidRating(ok));
   for (const bad of [0, 5.5, 3.3, -1, NaN, Infinity]) assert.ok(!isValidRating(bad));
-});
-
-test("only a person's latest rating counts towards the average", () => {
-  const meetings = [
-    { userId: "a", metOn: "2026-12-01", createdAt: 9, rating: 1 },
-    { userId: "a", metOn: "2026-12-20", createdAt: 1, rating: 5 },
-    { userId: "b", metOn: "2026-12-05", createdAt: 1, rating: 2 },
-    { userId: "b", metOn: "2026-12-05", createdAt: 2, rating: 4 },
-  ];
-  const ratings = latestPerPerson(meetings).map((m) => m.rating);
-  assert.deepEqual(ratings.sort(), [4, 5]);
-  assert.equal(averageRating(ratings), 4.5);
-  assert.equal(averageRating([]), null);
 });
 
 test("histogram and rounding", () => {
@@ -32,13 +19,10 @@ test("slugs survive accents and symbols", () => {
   assert.equal(slugify("猫"), "animal");
 });
 
-test("a pet's area is dropped and a local's area cannot be an address", () => {
-  const base = { species: "cat", name: "Miso", area: "12 Elm Street" };
-  const pet = parseAnimal({ ...base, home: "pet" });
-  assert.ok(pet.ok && pet.value.area === "");
-  const local = parseAnimal({ ...base, home: "local" });
-  assert.ok(!local.ok && local.errors.area);
-  assert.ok(!parseAnimal({ home: "pet", species: "ferret", name: " " }).ok);
+test("a pet needs a name, and nothing too long", () => {
+  assert.deepEqual(parseAnimal({ name: " Miso " }), { ok: true, value: { name: "Miso", looks: "", about: "" } });
+  const bad = parseAnimal({ name: " ", looks: "x".repeat(81), about: "x".repeat(401) });
+  assert.ok(!bad.ok && bad.errors.name && bad.errors.looks && bad.errors.about);
 });
 
 test("meetings need a valid rating and a real, past date", () => {
@@ -48,4 +32,24 @@ test("meetings need a valid rating and a real, past date", () => {
     assert.ok(!parseMeeting({ rating: "4", metOn }, now).ok, metOn);
   }
   assert.ok(!parseMeeting({ rating: "0", metOn: "2026-12-01" }, now).ok);
+});
+
+test("sign-up needs a tidy username, an email and a decent password", () => {
+  const good = parseSignUp({ username: " Jo_R ", email: "jo@example.com", password: "long enough" });
+  assert.ok(good.ok && good.value.username === "jo_r");
+  const bad = parseSignUp({ username: "a b", email: "jo", password: "short" });
+  assert.ok(!bad.ok && bad.errors.username && bad.errors.email && bad.errors.password);
+  assert.ok(!parseSignUp({ username: "jo_r", email: "jo@example.com", password: "é".repeat(40) }).ok);
+});
+
+test("logging in never sends anyone to another site", () => {
+  assert.equal(safePath("/animals/miso?rating=4"), "/animals/miso?rating=4");
+  for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "", null]) assert.equal(safePath(bad), "/");
+});
+
+test("a profile needs a name and a tidy username, and the bio is short", () => {
+  const good = parseProfile({ name: " Jo ", username: "Jo_R", bio: "Cats.\n\nAlso dogs." });
+  assert.deepEqual(good, { ok: true, value: { name: "Jo", username: "jo_r", bio: "Cats. Also dogs." } });
+  const bad = parseProfile({ name: " ", username: "a-b", bio: "x".repeat(161) });
+  assert.ok(!bad.ok && bad.errors.name && bad.errors.username && bad.errors.bio);
 });

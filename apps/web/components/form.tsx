@@ -1,0 +1,73 @@
+"use client";
+
+import { createContext, startTransition, use, useActionState, useEffect, useId, useRef, type ReactNode } from "react";
+
+/** What a form's action answers with. "form" is for problems with no one field. */
+export type FormState = { errors: Partial<Record<string, string>>; done?: string };
+
+const Context = createContext<{ id: string; errors: FormState["errors"] }>({ id: "", errors: {} });
+
+export function Form({ action, button, danger, clear, once, children }: {
+  action: (state: FormState, form: FormData) => Promise<FormState>;
+  button: string;
+  danger?: boolean;
+  /** Empties the form once it has worked. For passwords. */
+  clear?: boolean;
+  /** Shows only the message once it has worked, for things done a single time. */
+  once?: boolean;
+  children: ReactNode;
+}) {
+  const [state, send, pending] = useActionState(action, { errors: {} });
+  const id = useId();
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (clear && state.done) ref.current?.reset();
+  }, [clear, state]);
+  if (once && state.done) return <p className="panel soft" role="status">{state.done}</p>;
+  return (
+    // method="post" keeps passwords out of the address bar if the page's code
+    // has not loaded. Submitted by hand so a mistake does not clear the form.
+    <form
+      ref={ref}
+      method="post"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => send(data));
+      }}
+      className="section"
+    >
+      <Context value={{ id, errors: state.errors }}>{children}</Context>
+      {state.errors.form && <p className="error" role="alert">{state.errors.form}</p>}
+      {state.done && <p className="soft" role="status">{state.done}</p>}
+      <div><button className={`button ${danger ? "danger" : ""}`} disabled={pending}>{button}</button></div>
+    </form>
+  );
+}
+
+export function Field({ name, label, hint, type = "text", ...rest }: {
+  name: string;
+  label: string;
+  hint?: string;
+  type?: "text" | "email" | "password" | "multiline";
+  autoComplete?: string;
+  defaultValue?: string;
+  maxLength?: number;
+  required?: boolean;
+}) {
+  const { id: form, errors } = use(Context);
+  const id = `${form}-${name}`;
+  const error = errors[name];
+  const props = {
+    id, name, className: "input", ...rest,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error || hint ? `${id}-note` : undefined,
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {type === "multiline" ? <textarea {...props} /> : <input type={type} {...props} />}
+      {error ? <p id={`${id}-note`} className="error" role="alert">{error}</p> : hint && <p id={`${id}-note`} className="muted">{hint}</p>}
+    </div>
+  );
+}

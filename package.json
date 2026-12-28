@@ -2,15 +2,24 @@
   "name": "catboxd",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @catboxd/web",
     "build": "npm run build -w @catboxd/web",
     "lint": "npm run lint -w @catboxd/web",
     "typecheck": "npm run typecheck -w @catboxd/web",
-    "test": "node --test packages/shared/*.test.ts supabase/tests/*.test.ts"
+    "test": "node --test packages/shared/*.test.ts supabase/tests/*.test.ts",
+    "test:local": "node --test supabase/tests-local/*.test.ts",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:types": "supabase gen types typescript --local --schema public > apps/web/lib/database.types.ts"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.4"
+    "@electric-sql/pglite": "^0.6.4",
+    "supabase": "^3.8.0"
   }
 }

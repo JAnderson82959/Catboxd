@@ -7,7 +7,7 @@ export default function NotFound() {
       <Header />
       <main className="wrap page">
         <h1 className="title">Nobody here</h1>
-        <p className="soft">This page does not exist, or it is hiding under the sofa. <Link href="/animals" style={{ textDecoration: "underline" }}>Browse animals</Link></p>
+        <p className="soft">This page does not exist, or it is hiding under the sofa. <Link href="/animals" style={{ textDecoration: "underline" }}>Browse pets</Link></p>
       </main>
     </>
   );

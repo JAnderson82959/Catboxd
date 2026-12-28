@@ -1,20 +1,22 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster } from "@/components/ui";
-import { getFeed } from "@/lib/data";
+import { getFeed, getViewer } from "@/lib/data";
 import { plural, relativeDay } from "@/lib/format";
 import styles from "./pages.module.css";
 
 export default async function Feed() {
+  if (!(await getViewer())) redirect("/signup");
   const { recent, reviews, popular, pets } = await getFeed();
   return (
     <>
       <Header />
       <main className="wrap page">
         <section className="section">
-          <Heading as="h1" link={{ href: "/animals", label: "All animals" }}>New from friends</Heading>
-          {recent.length === 0 && <p className="soft">Follow a few people and the animals they meet will show up here.</p>}
+          <Heading as="h1" link={{ href: "/animals", label: "All pets" }}>New from friends</Heading>
+          {recent.length === 0 && <p className="soft">Follow a few people and the pets they meet will show up here. <Link href="/search" className="underline">Find friends</Link></p>}
           <ul className={styles.recent}>
             {recent.map((m) => (
               <li key={m.id}>
@@ -55,6 +57,7 @@ export default async function Feed() {
             </section>
             <section className="section">
               <Heading link={{ href: "/animals/new", label: "Add a pet" }}>Your pets</Heading>
+              {pets.length === 0 && <p className="soft">You have not added any pets.</p>}
               {pets.map(({ animal, count }) => (
                 <Link key={animal.id} href={`/animals/${animal.slug}`} className={styles.pet}>
                   <span style={{ width: 72, flex: "none" }}><Poster animal={animal} /></span>

@@ -30,23 +30,26 @@ async function shrink(file: File): Promise<string> {
   throw new Error("too large");
 }
 
-export function PhotoInput({ label, ratio, error }: { label: string; ratio: string; error?: string }) {
+export function PhotoInput({ label, ratio, error, current }: { label: string; ratio: string; error?: string; current?: string | null }) {
   const [photo, setPhoto] = useState("");
+  const [removed, setRemoved] = useState(false);
   const [problem, setProblem] = useState("");
   const message = problem || error;
+  const shown = photo || (!removed && current);
   return (
     <div className="field">
       <label className={styles.photo} style={{ aspectRatio: ratio } as CSSProperties}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo ? <img src={photo} alt="Your chosen photo" /> : label}
+        {shown ? <img src={shown} alt="Your chosen photo" /> : label}
         <input
           type="file"
           accept="image/*"
           className="visually-hidden"
-          aria-label={photo ? "Change photo" : label}
+          aria-label={shown ? "Change photo" : label}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            e.target.value = ""; // so the same photo can be chosen again after removing it
             setProblem("");
             try {
               setPhoto(await shrink(file));
@@ -56,7 +59,8 @@ export function PhotoInput({ label, ratio, error }: { label: string; ratio: stri
           }}
         />
       </label>
-      <input type="hidden" name="photo" value={photo} />
+      <input type="hidden" name="photo" value={photo || (removed ? "remove" : "")} />
+      {shown && <button type="button" className="link-button" onClick={() => { setPhoto(""); setRemoved(true); }}>Remove photo</button>}
       {message && <p className="error" role="alert">{message}</p>}
     </div>
   );

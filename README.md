@@ -8,13 +8,25 @@ Rate every cat you meet. Dogs too.
 
 ## Run it
 
+You need Node and Docker Desktop, with Docker running.
+
 ```
 npm install
+npm run db:start
 npm run dev
 ```
 
-Then open http://localhost:3000. The site runs on sample data held in memory, signed in
-as a sample member called Jo Rivers. Changes are lost when the server restarts.
+Then open http://localhost:3000. Everything runs on this computer: `db:start` runs a
+local Supabase with accounts, database and photo storage. Its dashboard is at
+http://localhost:54323, and any email it sends lands at http://localhost:54324.
+
+Sign up, or log in as one of the sample people. Their details are at the top of
+`supabase/seed.sql`.
+
+- `npm run db:stop` stops Supabase and keeps the data.
+- `npx supabase migration up` applies new migrations and keeps the data.
+- `npm run db:reset` **deletes all local data** and loads the samples again.
+- `npm run db:types` updates the TypeScript types after the database structure changes.
 
 ## Check it
 
@@ -25,12 +37,15 @@ npm run lint
 npm run build
 ```
 
-`npm test` runs the real migration in an in-memory Postgres, so it needs no setup.
+`npm test` runs the real migrations in an in-memory Postgres, so it needs no setup.
+`npm run test:local` checks the same rules with real accounts, and needs `db:start`.
 
 ## How it fits together
 
 - Pages read through `apps/web/lib/data.ts` and write through `apps/web/lib/actions.ts`.
-  Connecting Supabase means replacing what is inside those two files.
-- An animal with no `owner_id` is a **local**. Never call them strays.
+  Both act as the signed-in person, so the database's own access rules always apply.
+- Account changes are in `settings-actions.ts` and `auth-actions.ts`. Links in emails open
+  `/confirm`, and their wording is in `supabase/templates`.
+- Every animal is somebody's pet, and only its owner can add it.
 - Each meeting is its own diary entry. Only a person's latest rating counts in an average.
 - Photos are redrawn in the browser before upload, which removes their location.

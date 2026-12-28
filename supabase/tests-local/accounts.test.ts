@@ -1,0 +1,171 @@
+// Signs up real accounts on the Supabase running on this computer and checks
+// what each may do through the same doors a browser or phone would use.
+// Needs "npm run db:start". Removes everything it makes.
+import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
+import { after, before, test } from "node:test";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+const status = JSON.parse(execSync("npx supabase status -o json", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+const url: string = status.API_URL;
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(url).hostname), "only ever runs against this computer");
+// "pkce" is what the website uses, and it changes the links in emails.
+const connect = (key: string) => createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, flowType: "pkce" } });
+const admin = connect(status.SECRET_KEY);
+const visitor = connect(status.PUBLISHABLE_KEY);
+const run = Date.now().toString(36);
+const JPEG = Buffer.from("ffd8ffe000104a46494600010100000100010000ffd9", "hex");
+
+/** The token in the newest link of this type emailed to exactly this address. */
+async function emailed(to: string, type: string): Promise<string> {
+  const mail = status.MAILPIT_URL ?? status.INBUCKET_URL;
+  for (let tries = 0; tries < 20; tries++) {
+    const { messages } = await (await fetch(`${mail}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json();
+    for (const m of messages) {
+      if (m.To[0].Address !== to) continue;
+      const { HTML } = await (await fetch(`${mail}/api/v1/message/${m.ID}`)).json();
+      const [, found, token] = /localhost:3000\/confirm\?type=(\w+)&(?:amp;)?token_hash=([\w-]+)/.exec(HTML) ?? [];
+      if (found === type) return token;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`no ${type} email to ${to}`);
+}
+// Off on this computer, so signing up needs no email. The hosted site turns it
+// on, so these tests work either way: see enable_confirmations in config.jsonc.
+const { mailer_autoconfirm: autoconfirm } = await (await fetch(`${url}/auth/v1/settings`, { headers: { apikey: status.PUBLISHABLE_KEY } })).json();
+
+const people: { id: string; client: SupabaseClient; email: string; password: string }[] = [];
+const animals: string[] = [];
+async function join(name: string) {
+  const client = connect(status.PUBLISHABLE_KEY);
+  const username = `${name}_${run}`;
+  const [email, password] = [`${username}@catboxd.test`, `pw-${crypto.randomUUID()}`];
+  const { data, error } = await client.auth.signUp({ email, password, options: { data: { username } } });
+  assert.ifError(error);
+  if (!autoconfirm) {
+    assert.equal(data.session, null);
+    assert.ifError((await client.auth.verifyOtp({ type: "email", token_hash: await emailed(email, "email") })).error);
+    // A session from an emailed link may skip the current password, so start a normal one.
+    assert.ifError((await client.auth.signInWithPassword({ email, password })).error);
+  }
+  people.push({ id: data.user!.id, client, email, password });
+  return people.at(-1)!;
+}
+async function add(who: { id: string; client: SupabaseClient }, name: string) {
+  const row = { slug: `${name}-${run}`, name, owner_id: who.id };
+  const { data, error } = await who.client.from("animals").insert(row).select("id").single();
+  assert.ifError(error);
+  animals.push(data!.id);
+  return data!.id as string;
+}
+let ann: (typeof people)[0], ben: (typeof people)[0], cat: (typeof people)[0];
+let pet: string;
+
+before(async () => {
+  [ann, ben, cat] = [await join("ann"), await join("ben"), await join("cat")];
+  pet = await add(ann, "tpet");
+});
+after(async () => {
+  for (const id of animals) await admin.from("animals").delete().eq("id", id);
+  for (const p of people) {
+    const { data } = await admin.storage.from("photos").list(p.id);
+    if (data?.length) await admin.storage.from("photos").remove(data.map((f) => `${p.id}/${f.name}`));
+    await admin.auth.admin.deleteUser(p.id);
+  }
+});
+
+test("signing up makes a profile, and usernames are unique", async () => {
+  const { data } = await visitor.from("profiles").select("username").eq("id", ann.id).single();
+  assert.equal(data!.username, `ann_${run}`);
+  const again = await connect(status.PUBLISHABLE_KEY).auth.signUp({ email: `x${run}@catboxd.test`, password: "long enough pw", options: { data: { username: `ann_${run}` } } });
+  assert.ok(again.error);
+});
+
+test("visitors can look but not touch", async () => {
+  assert.equal((await visitor.from("animal_cards").select("id").eq("id", pet)).data!.length, 1);
+  assert.ok((await visitor.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: "2026-01-01", rating: 1 })).error);
+  assert.ok((await visitor.from("reports").select("*")).error);
+});
+
+test("nobody can write as someone else or change their things", async () => {
+  assert.ok((await ben.client.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: "2026-01-01", rating: 1 })).error);
+  await ben.client.from("animals").update({ name: "Hacked" }).eq("id", pet);
+  await ben.client.from("animals").delete().eq("id", pet);
+  await ben.client.from("profiles").update({ bio: "Hacked" }).eq("id", ann.id);
+  assert.equal((await visitor.from("animals").select("name").eq("id", pet).single()).data!.name, "tpet");
+  assert.equal((await visitor.from("profiles").select("bio").eq("id", ann.id).single()).data!.bio, "");
+  assert.ok((await ben.client.from("animals").update({ owner_id: ben.id }).eq("id", pet)).error);
+});
+
+test("only each person's latest rating counts, owners included", async () => {
+  const log = (p: typeof ann, met_on: string, rating: number) => p.client.from("meetings").insert({ user_id: p.id, animal_id: pet, met_on, rating });
+  for (const r of [await log(ben, "2026-02-01", 1), await log(ben, "2026-03-01", 5), await log(ben, "2026-01-01", 2), await log(ann, "2026-02-01", 4)]) assert.ifError(r.error);
+  const { data } = await visitor.from("animal_cards").select("ratings, average").eq("id", pet).single();
+  assert.deepEqual(data, { ratings: 2, average: 4.5 });
+});
+
+test("photos go in your own folder, and only as photos", async () => {
+  const put = (p: typeof ann, path: string, type = "image/jpeg") => p.client.storage.from("photos").upload(path, JPEG, { contentType: type });
+  const path = `${ben.id}/${crypto.randomUUID()}.jpg`;
+  assert.ifError((await put(ben, path)).error);
+  assert.equal((await fetch(visitor.storage.from("photos").getPublicUrl(path).data.publicUrl)).status, 200);
+  assert.ok((await put(ben, `${ann.id}/${crypto.randomUUID()}.jpg`)).error);
+  assert.ok((await put(ben, `${ben.id}/page.html`, "text/html")).error);
+  assert.ok((await visitor.storage.from("photos").upload(`${ben.id}/v.jpg`, JPEG, { contentType: "image/jpeg" })).error);
+  await ann.client.storage.from("photos").remove([path]);
+  assert.equal((await admin.storage.from("photos").list(ben.id)).data!.length, 1);
+  assert.ifError((await ben.client.storage.from("photos").remove([path])).error);
+  assert.equal((await admin.storage.from("photos").list(ben.id)).data!.length, 0);
+});
+
+test("blocking hides people from each other", async () => {
+  assert.ifError((await ann.client.from("blocks").insert({ blocker_id: ann.id, blocked_id: cat.id })).error);
+  assert.equal((await cat.client.from("animal_cards").select("id").eq("id", pet)).data!.length, 0);
+  assert.equal((await cat.client.from("profiles").select("id").eq("id", ann.id)).data!.length, 0);
+  assert.ok((await cat.client.from("follows").insert({ follower_id: cat.id, followed_id: ann.id })).error);
+  assert.equal((await cat.client.from("blocks").select("*")).data!.length, 0);
+});
+
+test("changing a password needs the current one, unless a reset link was used", async () => {
+  const dee = await join("dee");
+  const next = `new-${crypto.randomUUID()}`;
+  assert.ok((await dee.client.auth.updateUser({ password: next })).error);
+  assert.match((await dee.client.auth.updateUser({ password: next, current_password: "not this one" })).error!.code!, /^current_password/);
+  assert.ifError((await dee.client.auth.updateUser({ password: next, current_password: dee.password })).error);
+
+  const phone = connect(status.PUBLISHABLE_KEY);
+  assert.ifError((await phone.auth.resetPasswordForEmail(dee.email)).error);
+  const token_hash = await emailed(dee.email, "recovery");
+  assert.ifError((await phone.auth.verifyOtp({ type: "recovery", token_hash })).error);
+  assert.ifError((await phone.auth.updateUser({ password: dee.password })).error);
+  assert.ifError((await connect(status.PUBLISHABLE_KEY).auth.signInWithPassword({ email: dee.email, password: dee.password })).error);
+  assert.ok((await phone.auth.verifyOtp({ type: "recovery", token_hash })).error, "a link works once");
+  assert.ok((await dee.client.auth.refreshSession()).error, "other devices are logged out");
+});
+
+test("a new email needs a link opened from both addresses", async () => {
+  const eve = await join("eve");
+  const email = `new_${eve.email}`;
+  assert.ifError((await eve.client.auth.updateUser({ email })).error);
+  const current = async () => (await admin.auth.admin.getUserById(eve.id)).data.user!.email;
+  const open = async (to: string) => assert.ifError((await eve.client.auth.verifyOtp({ type: "email_change", token_hash: await emailed(to, "email_change") })).error);
+  assert.equal(await current(), eve.email);
+  await open(email);
+  // With confirmations off, Supabase accepts the new address's link alone.
+  if (!autoconfirm) {
+    assert.equal(await current(), eve.email);
+    await open(eve.email);
+  }
+  assert.equal(await current(), email);
+});
+
+test("deleting an account removes the login and everything of theirs", async () => {
+  const fay = await join("fay");
+  const theirs = await add(fay, "tgone");
+  assert.ok((await visitor.rpc("delete_account")).error);
+  assert.ifError((await fay.client.rpc("delete_account")).error);
+  assert.ok((await connect(status.PUBLISHABLE_KEY).auth.signInWithPassword({ email: fay.email, password: fay.password })).error);
+  assert.equal((await visitor.from("profiles").select("id").eq("id", fay.id)).data!.length, 0);
+  assert.equal((await visitor.from("animals").select("id").eq("id", theirs)).data!.length, 0);
+});

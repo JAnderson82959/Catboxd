@@ -1,125 +1,197 @@
 "use server";
 
-import { MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput } from "@catboxd/shared";
+import { MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { store } from "./store";
+import { db, getUserId } from "./supabase";
 
-// Server actions can be called by anyone with a direct request, so each one
-// checks its own input and permissions. The database enforces the same rules.
+// Anyone can call a server action directly, so each one checks its input and
+// who is asking. The database then applies its own rules on top.
 
-export type AnimalFormState = { errors: Errors<keyof AnimalInput | "photo"> };
+export type AnimalFormState = { errors: Errors<keyof AnimalInput | "photo" | "form"> };
 export type MeetingFormState = { errors: Errors<keyof MeetingInput | "photo" | "form"> };
+
+const FAILED = "That did not save. Try again in a moment.";
+const DUPLICATE = "23505"; // Postgres: this already exists
 
 const text = (form: FormData, key: string) => {
   const v = form.get(key);
   return typeof v === "string" ? v : undefined;
 };
+async function signedIn() {
+  const viewer = (await getUserId()) ?? redirect("/login");
+  return { viewer, client: await db() };
+}
+/** A change that failed is reported, never shown as if it had worked. */
+function check({ error }: { error: { message: string } | null }) {
+  if (error) throw new Error(`Database: ${error.message}`);
+  revalidatePath("/", "layout");
+}
+
 const MAX_PHOTO = 900_000;
 /** The browser sends a shrunken JPEG, which also strips its location. */
-function readPhoto(form: FormData): { photo: string | null; error?: string } {
-  const photo = text(form, "photo");
-  if (!photo) return { photo: null };
-  if (photo.length > MAX_PHOTO || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)) {
+function readPhoto(form: FormData): { photo: Buffer | null; remove?: boolean; error?: string } {
+  const sent = text(form, "photo");
+  if (sent === "remove") return { photo: null, remove: true };
+  if (!sent) return { photo: null };
+  const [, base64] = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/.exec(sent.length <= MAX_PHOTO ? sent : "") ?? [];
+  const photo = base64 ? Buffer.from(base64, "base64") : null;
+  // Every JPEG starts with these three bytes.
+  if (!photo || photo.subarray(0, 3).toString("hex") !== "ffd8ff") {
     return { photo: null, error: "That photo could not be used. Try another one." };
   }
   return { photo };
 }
 
+/**
+ * Uploads the photo, saves the row, and removes the photo if the row fails.
+ * Once a photo has been replaced or removed, its old file is deleted.
+ */
+async function saveWithPhoto(
+  { photo, remove }: { photo: Buffer | null; remove?: boolean },
+  save: (change: { photo_path?: string | null }) => Promise<boolean>,
+  old?: unknown,
+): Promise<boolean> {
+  const { viewer, client } = await signedIn();
+  const path = photo && `${viewer}/${crypto.randomUUID()}.jpg`;
+  if (path && (await client.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", cacheControl: "31536000" })).error) return false;
+  const saved = await save(path ? { photo_path: path } : remove ? { photo_path: null } : {});
+  if (!saved) await deletePhoto(path);
+  else if (path || remove) await deletePhoto(old);
+  return saved;
+}
+
+/** Sample drawings are not uploads, so they are left alone. */
+async function deletePhoto(path: unknown) {
+  const { viewer, client } = await signedIn();
+  if (typeof path === "string" && path.startsWith(`${viewer}/`)) await client.storage.from("photos").remove([path]);
+}
+
+/** The form's fields and photo, or what is wrong with them. */
+function readForm<T, K extends string>(parsed: Result<T, K>, form: FormData) {
+  const photo = readPhoto(form);
+  if (parsed.ok && !photo.error) return { fields: parsed.value, photo, errors: null };
+  const errors: Errors<K | "photo"> = { ...(parsed.ok ? {} : parsed.errors), ...(photo.error ? { photo: photo.error } : {}) } as Errors<K | "photo">;
+  return { fields: null, photo, errors };
+}
+const readAnimal = (form: FormData) =>
+  readForm(parseAnimal({ name: text(form, "name"), looks: text(form, "looks"), about: text(form, "about") }), form);
+const readMeeting = (form: FormData) =>
+  readForm(parseMeeting({ rating: text(form, "rating"), metOn: text(form, "metOn"), review: text(form, "review") }), form);
+
 export async function addAnimal(_: AnimalFormState, form: FormData): Promise<AnimalFormState> {
-  const s = store();
-  const parsed = parseAnimal({
-    home: text(form, "home"),
-    species: text(form, "species"),
-    name: text(form, "name"),
-    looks: text(form, "looks"),
-    area: text(form, "area"),
-    about: text(form, "about"),
-  });
-  const { photo, error } = readPhoto(form);
-  if (!parsed.ok || error) {
-    return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(error ? { photo: error } : {}) } };
-  }
-  const { home, ...fields } = parsed.value;
+  const { viewer, client } = await signedIn();
+  const { fields, photo, errors } = readAnimal(form);
+  if (errors) return { errors };
   const base = slugify(fields.name);
   let slug = base;
-  // "new" is a page of its own at /animals/new.
-  for (let n = 2; slug === "new" || s.animals.some((a) => a.slug === slug); n++) slug = `${base}-${n}`;
-  s.animals.push({
-    ...fields,
-    id: `a${s.nextId++}`,
-    slug,
-    ownerId: home === "pet" ? s.viewerId : null,
-    addedBy: s.viewerId,
-    photo,
-    backdrop: null,
+  const saved = await saveWithPhoto(photo, async (change) => {
+    for (let n = 1; n <= 5; n++) {
+      // "new" is a page of its own at /animals/new. Common names get a random ending.
+      if (n > 1 || base === "new") slug = `${base}-${n < 4 ? Math.max(n, 2) : crypto.randomUUID().slice(0, 8)}`;
+      const { error } = await client.from("animals").insert({
+        ...fields, ...change, slug, owner_id: viewer,
+      });
+      if (!error) return true;
+      if (error.code !== DUPLICATE) return false;
+    }
+    return false;
   });
+  if (!saved) return { errors: { form: FAILED } };
   revalidatePath("/", "layout");
   redirect(`/animals/${slug}`);
 }
 
-export async function logMeeting(animalId: string, _: MeetingFormState, form: FormData): Promise<MeetingFormState> {
-  const s = store();
-  const animal = s.animals.find((a) => a.id === animalId);
-  if (!animal) return { errors: { form: "This animal is no longer here." } };
-  const parsed = parseMeeting({
-    rating: text(form, "rating"),
-    metOn: text(form, "metOn"),
-    review: text(form, "review"),
-  });
-  const { photo, error } = readPhoto(form);
-  if (!parsed.ok || error) {
-    return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(error ? { photo: error } : {}) } };
-  }
-  s.meetings.push({
-    ...parsed.value,
-    id: `n${s.nextId++}`,
-    userId: s.viewerId,
-    animalId,
-    photo,
-    createdAt: Date.now(),
-  });
+/** The address of the page stays the same, so links to it keep working. */
+export async function updateAnimal(id: string, _: AnimalFormState, form: FormData): Promise<AnimalFormState> {
+  const { viewer, client } = await signedIn();
+  const mine = { id, owner_id: viewer };
+  const { data: animal } = await client.from("animals").select("slug, photo_path").match(mine).maybeSingle();
+  if (!animal) return { errors: { form: "This pet is no longer here." } };
+  const { fields, photo, errors } = readAnimal(form);
+  if (errors) return { errors };
+  const saved = await saveWithPhoto(photo, async (change) => {
+    const { data, error } = await client.from("animals").update({ ...fields, ...change }).match(mine).select("id");
+    return !error && data.length > 0;
+  }, animal.photo_path);
+  if (!saved) return { errors: { form: FAILED } };
   revalidatePath("/", "layout");
   redirect(`/animals/${animal.slug}`);
 }
 
-export async function toggleFollow(personId: string) {
-  const s = store();
-  if (personId === s.viewerId || !s.people.some((p) => p.id === personId)) return;
-  const i = s.follows.findIndex((f) => f.followerId === s.viewerId && f.followedId === personId);
-  if (i >= 0) s.follows.splice(i, 1);
-  else s.follows.push({ followerId: s.viewerId, followedId: personId });
-  revalidatePath("/", "layout");
+/** Takes everyone's entries about this pet with it. Their photos stay in their own folders. */
+export async function deleteAnimal(id: string) {
+  const { viewer, client } = await signedIn();
+  const removed = await client.from("animals").delete().match({ id, owner_id: viewer }).select("photo_path");
+  check(removed);
+  await deletePhoto(removed.data?.[0]?.photo_path);
+  redirect("/");
 }
 
-export async function toggleFavorite(animalId: string) {
-  const s = store();
-  if (!s.animals.some((a) => a.id === animalId)) return;
-  const mine = s.favorites.filter((f) => f.userId === s.viewerId);
-  const existing = mine.find((f) => f.animalId === animalId);
-  if (existing) s.favorites.splice(s.favorites.indexOf(existing), 1);
-  else if (mine.length < MAX_FAVORITES) s.favorites.push({ userId: s.viewerId, animalId });
+export async function logMeeting(animalId: string, _: MeetingFormState, form: FormData): Promise<MeetingFormState> {
+  const { viewer, client } = await signedIn();
+  const { data: animal } = await client.from("animals").select("id, slug").eq("id", animalId).maybeSingle();
+  if (!animal) return { errors: { form: "This pet is no longer here." } };
+  const { fields, photo, errors } = readMeeting(form);
+  if (errors) return { errors };
+  const { rating, metOn: met_on, review } = fields;
+  const saved = await saveWithPhoto(photo, async (change) => {
+    const { error } = await client.from("meetings").insert({ user_id: viewer, animal_id: animal.id, met_on, rating, review, ...change });
+    return !error;
+  });
+  if (!saved) return { errors: { form: FAILED } };
   revalidatePath("/", "layout");
+  redirect(`/animals/${animal.slug}`);
+}
+
+export async function updateMeeting(id: string, _: MeetingFormState, form: FormData): Promise<MeetingFormState> {
+  const { viewer, client } = await signedIn();
+  const mine = { id, user_id: viewer };
+  const { data: meeting } = await client.from("meetings").select("photo_path, animal:animals!inner(slug)").match(mine).maybeSingle();
+  if (!meeting) return { errors: { form: "This entry is no longer here." } };
+  const { fields, photo, errors } = readMeeting(form);
+  if (errors) return { errors };
+  const { rating, metOn: met_on, review } = fields;
+  const saved = await saveWithPhoto(photo, async (change) => {
+    const { data, error } = await client.from("meetings").update({ met_on, rating, review, ...change }).match(mine).select("id");
+    return !error && data.length > 0;
+  }, meeting.photo_path);
+  if (!saved) return { errors: { form: FAILED } };
+  revalidatePath("/", "layout");
+  redirect(`/animals/${meeting.animal.slug}`);
+}
+
+export async function deleteMeeting(id: string) {
+  const { viewer, client } = await signedIn();
+  const removed = await client.from("meetings").delete().match({ id, user_id: viewer }).select("photo_path, animal:animals(slug)");
+  check(removed);
+  const meeting = removed.data?.[0];
+  await deletePhoto(meeting?.photo_path);
+  redirect(meeting?.animal ? `/animals/${meeting.animal.slug}` : "/");
+}
+
+export async function toggleFollow(personId: string) {
+  const { viewer, client } = await signedIn();
+  const row = { follower_id: viewer, followed_id: personId };
+  const removed = await client.from("follows").delete().match(row).select("followed_id");
+  check(removed.error || removed.data.length ? removed : await client.from("follows").insert(row));
 }
 
 export async function toggleLike(meetingId: string) {
-  const s = store();
-  if (!s.meetings.some((m) => m.id === meetingId)) return;
-  const i = s.likes.findIndex((l) => l.userId === s.viewerId && l.meetingId === meetingId);
-  if (i >= 0) s.likes.splice(i, 1);
-  else s.likes.push({ userId: s.viewerId, meetingId });
-  revalidatePath("/", "layout");
+  const { viewer, client } = await signedIn();
+  const row = { user_id: viewer, meeting_id: meetingId };
+  const removed = await client.from("likes").delete().match(row).select("meeting_id");
+  check(removed.error || removed.data.length ? removed : await client.from("likes").insert(row));
 }
 
-export async function claimAnimal(animalId: string) {
-  const s = store();
-  const animal = s.animals.find((a) => a.id === animalId);
-  if (!animal || animal.ownerId !== null) return;
-  if (animal.addedBy === s.viewerId) {
-    animal.ownerId = s.viewerId;
-    animal.area = "";
-  } else if (!s.claims.some((c) => c.animalId === animalId && c.claimantId === s.viewerId)) {
-    s.claims.push({ animalId, claimantId: s.viewerId });
+export async function toggleFavorite(animalId: string) {
+  const { viewer, client } = await signedIn();
+  const mine = await client.from("favorites").select("position, animal_id").eq("user_id", viewer);
+  if (mine.error) return check(mine);
+  if (mine.data.some((f) => f.animal_id === animalId)) {
+    return check(await client.from("favorites").delete().match({ user_id: viewer, animal_id: animalId }));
   }
-  revalidatePath("/", "layout");
+  const taken = new Set(mine.data.map((f) => f.position));
+  const position = Array.from({ length: MAX_FAVORITES }, (_, i) => i + 1).find((p) => !taken.has(p));
+  if (position) check(await client.from("favorites").insert({ user_id: viewer, position, animal_id: animalId }));
 }

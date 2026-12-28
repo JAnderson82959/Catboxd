@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import { PetForm } from "@/components/pet-form";
 import { Header } from "@/components/ui";
-import { AddAnimalForm } from "./form";
+import { requireViewer } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Add an animal" };
+export const metadata: Metadata = { title: "Add a pet" };
 
-export default function AddAnimal() {
+export default async function AddAnimal() {
+  await requireViewer("/animals/new");
   return (
     <>
-      <Header />
+      <Header log={false} />
       <main className="wrap page" style={{ gap: 36 }}>
-        <h1 className="title">Add an animal</h1>
-        <AddAnimalForm />
+        <h1 className="title">Add a pet</h1>
+        <PetForm />
       </main>
     </>
   );

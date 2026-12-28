@@ -1,13 +1,15 @@
 import "server-only";
-import { averageRating, histogram, latestPerPerson, MAX_FAVORITES, type Species } from "@catboxd/shared";
-import { store } from "./store";
+import { histogram, MAX_FAVORITES } from "@catboxd/shared";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { db, getUserId, settings } from "./supabase";
 import type { Animal, Meeting, Person } from "./types";
 
-// Every read goes through this file, so connecting Supabase means rewriting
-// these functions and leaving the pages alone.
+// Every read goes through this file. The database's access rules decide which
+// rows come back, so blocked people simply never appear.
 
 export interface AnimalCard extends Animal {
-  owner: Person | null;
+  owner: Person;
   ratings: number;
   average: number | null;
 }
@@ -18,121 +20,231 @@ export interface MeetingCard extends Meeting {
   likedByViewer: boolean;
 }
 
-const byNewest = (a: Meeting, b: Meeting) => b.metOn.localeCompare(a.metOn) || b.createdAt - a.createdAt;
-const person = (id: string) => store().people.find((p) => p.id === id)!;
+const PERSON = "id, username, display_name, bio";
+const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
+const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
+const MEETING =
+  `id, user_id, animal_id, met_on, rating, review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
 
-function toAnimalCard(a: Animal): AnimalCard {
-  const ratings = latestPerPerson(store().meetings.filter((m) => m.animalId === a.id)).map((m) => m.rating);
-  return { ...a, owner: a.ownerId ? person(a.ownerId) : null, ratings: ratings.length, average: averageRating(ratings) };
+interface PersonRow { id: string; username: string; display_name: string; bio: string }
+// Columns of a view are always typed as possibly null.
+type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
+interface MeetingRow {
+  id: string; user_id: string; animal_id: string; met_on: string; rating: number; review: string; photo_path: unknown;
+  person: PersonRow; animal: AnimalRow; likes: { count: number }[];
 }
-function toMeetingCard(m: Meeting): MeetingCard {
-  const s = store();
-  const likes = s.likes.filter((l) => l.meetingId === m.id);
-  return {
-    ...m,
-    person: person(m.userId),
-    animal: s.animals.find((a) => a.id === m.animalId)!,
-    likes: likes.length,
-    likedByViewer: likes.some((l) => l.userId === s.viewerId),
-  };
+
+/** Fails loudly, so a database problem never looks like an empty page. */
+function must<T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> {
+  if (error) throw new Error(`Database: ${error.message}`);
+  return data!;
 }
-const followedIds = () => {
-  const s = store();
-  return new Set(s.follows.filter((f) => f.followerId === s.viewerId).map((f) => f.followedId));
+
+const photoUrl = (path: unknown) =>
+  typeof path !== "string" ? null
+    : path.startsWith("samples/") ? `/${path}`
+      : `${settings().url}/storage/v1/object/public/photos/${path}`;
+const BACKDROPS: Record<string, string> = {
+  "samples/miso.svg": "/samples/backdrop-window.svg",
+  "samples/admiral.svg": "/samples/backdrop-harbour.svg",
 };
+const toPerson = (p: PersonRow): Person => ({ id: p.id, username: p.username, name: p.display_name, bio: p.bio });
+const toAnimal = (a: AnimalRow): Animal => ({
+  id: a.id!,
+  slug: a.slug!,
+  name: a.name!,
+  looks: a.looks!,
+  about: a.about!,
+  ownerId: a.owner_id!,
+  photo: photoUrl(a.photo_path),
+  backdrop: BACKDROPS[String(a.photo_path)] ?? null,
+});
+const toCard = (a: AnimalRow & { ratings: number | null; average: number | null; owner: PersonRow }): AnimalCard => ({
+  ...toAnimal(a),
+  owner: toPerson(a.owner),
+  ratings: a.ratings ?? 0,
+  average: a.average,
+});
 
-export async function getViewer(): Promise<Person> {
-  return person(store().viewerId);
+async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
+  const viewer = await getUserId();
+  const reviewed = rows.filter((m) => m.review).map((m) => m.id).slice(0, 100);
+  const liked = new Set(
+    viewer && reviewed.length
+      ? must(await (await db()).from("likes").select("meeting_id").eq("user_id", viewer).in("meeting_id", reviewed)).map((l) => l.meeting_id)
+      : [],
+  );
+  return rows.map((m) => ({
+    id: m.id,
+    userId: m.user_id,
+    animalId: m.animal_id,
+    metOn: m.met_on,
+    rating: m.rating,
+    review: m.review,
+    photo: photoUrl(m.photo_path),
+    person: toPerson(m.person),
+    animal: toAnimal(m.animal),
+    likes: m.likes[0]?.count ?? 0,
+    likedByViewer: liked.has(m.id),
+  }));
+}
+
+export const getViewer = cache(async (): Promise<Person | null> => {
+  const id = await getUserId();
+  if (!id) return null;
+  const row = (await (await db()).from("profiles").select(PERSON).eq("id", id).maybeSingle()).data;
+  return row && toPerson(row);
+});
+
+export async function requireViewer(next: string): Promise<Person> {
+  return (await getViewer()) ?? redirect(`/login?next=${encodeURIComponent(next)}`);
+}
+
+/** The viewer's own email address. Asked for fresh, since it can change on another device. */
+export async function getEmail(): Promise<string> {
+  return (await (await db()).auth.getUser()).data.user?.email ?? "";
+}
+
+async function followedIds(): Promise<string[]> {
+  const viewer = await getUserId();
+  if (!viewer) return [];
+  return must(await (await db()).from("follows").select("followed_id").eq("follower_id", viewer)).map((f) => f.followed_id);
 }
 
 export async function getFeed() {
-  const s = store();
-  const friends = followedIds();
-  const all = s.meetings.filter((m) => friends.has(m.userId)).sort(byNewest).map(toMeetingCard);
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
-  const thisWeek = (id: string) => s.meetings.filter((m) => m.animalId === id && m.metOn >= weekAgo).length;
+  const [client, viewer, friends] = [await db(), await getUserId(), await followedIds()];
+  const fromFriends = () =>
+    client.from("meetings").select(MEETING).in("user_id", friends)
+      .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(5);
+  const week = () => client.from("animal_cards").select(`${ANIMAL}, people_this_week`);
+  const [recent, reviews, popular, pets] = await Promise.all([
+    fromFriends(),
+    fromFriends().neq("review", ""),
+    week().gt("people_this_week", 0).order("people_this_week", { ascending: false }).order("name").limit(4),
+    week().eq("owner_id", viewer ?? "").order("name"),
+  ]);
+  const counted = (rows: (AnimalRow & { people_this_week: number | null })[]) =>
+    rows.map((a) => ({ animal: toAnimal(a), count: a.people_this_week ?? 0 }));
   return {
-    recent: all.slice(0, 5),
-    reviews: all.filter((m) => m.review).slice(0, 5),
-    popular: s.animals
-      .map((a) => ({ animal: a, count: thisWeek(a.id) }))
-      .filter((p) => p.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4),
-    pets: s.animals.filter((a) => a.ownerId === s.viewerId).map((a) => ({ animal: a, count: thisWeek(a.id) })),
+    recent: await toMeetingCards(must(recent)),
+    reviews: await toMeetingCards(must(reviews)),
+    popular: counted(must(popular)),
+    pets: counted(must(pets)),
   };
+}
+
+/** A pattern for names containing this text, taking any symbols in it literally. */
+const contains = (q: string) => `%${q.slice(0, 40).replace(/[\\%_]/g, "\\$&")}%`;
+
+export async function searchPeople(q: string): Promise<{ person: Person; following: boolean; isViewer: boolean }[]> {
+  const [client, viewer, friends] = [await db(), await getUserId(), new Set(await followedIds())];
+  // Quoted, so commas and brackets in the search cannot change the filter.
+  const pattern = `"${contains(q.replace(/^@/, "")).replace(/["\\]/g, "\\$&")}"`;
+  const rows = must(await client.from("profiles").select(PERSON)
+    .or(`username.ilike.${pattern},display_name.ilike.${pattern}`).order("username").limit(20));
+  return rows.map((p) => ({ person: toPerson(p), following: friends.has(p.id), isViewer: p.id === viewer }));
 }
 
 export interface AnimalFilters {
   q: string;
   by: "everyone" | "friends";
-  species: "all" | Species;
-  home: "all" | "pets" | "locals";
 }
-export async function listAnimals(f: AnimalFilters): Promise<AnimalCard[]> {
-  const s = store();
-  const friends = followedIds();
-  const q = f.q.toLowerCase();
-  return s.animals
-    .filter(
-      (a) =>
-        a.name.toLowerCase().includes(q) &&
-        (f.species === "all" || a.species === f.species) &&
-        (f.home === "all" || (f.home === "locals") === (a.ownerId === null)) &&
-        (f.by === "everyone" || s.meetings.some((m) => m.animalId === a.id && friends.has(m.userId))),
-    )
-    .map(toAnimalCard)
-    .sort((a, b) => b.ratings - a.ratings || a.name.localeCompare(b.name));
+export async function listAnimals(f: AnimalFilters, limit: number): Promise<{ animals: AnimalCard[]; total: number }> {
+  const client = await db();
+  let query = client.from("animal_cards").select(CARD, { count: "exact" });
+  if (f.by === "friends") {
+    const met = must(await client.from("latest_ratings").select("animal_id").in("user_id", await followedIds()));
+    query = query.in("id", [...new Set(met.map((m) => m.animal_id!))]);
+  }
+  if (f.q) query = query.ilike("name", contains(f.q));
+  const result = await query.order("ratings", { ascending: false }).order("name").order("id").limit(limit);
+  return { animals: must(result).map(toCard), total: result.count ?? 0 };
 }
 
-export async function getAnimal(slug: string) {
-  const s = store();
-  const found = s.animals.find((a) => a.slug === slug);
-  if (!found) return null;
-  const meetings = s.meetings.filter((m) => m.animalId === found.id).sort(byNewest);
-  const latest = latestPerPerson(meetings);
-  const mine = s.favorites.filter((f) => f.userId === s.viewerId);
-  return {
-    animal: toAnimalCard(found),
-    isOwner: found.ownerId === s.viewerId,
-    claimed: s.claims.some((c) => c.animalId === found.id && c.claimantId === s.viewerId),
-    reviews: meetings.filter((m) => m.review).map(toMeetingCard),
-    histogram: histogram(latest.map((m) => m.rating)),
-    favorite: mine.some((f) => f.animalId === found.id),
-    favoritesFull: mine.length >= MAX_FAVORITES,
-    viewerRating: latest.find((m) => m.userId === s.viewerId)?.rating ?? 0,
+/** Pets to log, with the ones that live with people you follow in a list of their own. */
+export async function listPetsToLog(q: string): Promise<{ friends: AnimalCard[]; others: AnimalCard[] }> {
+  const [client, friends] = [await db(), await followedIds()];
+  const pets = () => {
+    const query = client.from("animal_cards").select(CARD);
+    return q ? query.ilike("name", contains(q)) : query;
   };
+  const find = async (query: ReturnType<typeof pets>) =>
+    must(await query.order("ratings", { ascending: false }).order("name").order("id").limit(20)).map(toCard);
+  const [theirs, others] = await Promise.all([
+    friends.length ? find(pets().in("owner_id", friends)) : [],
+    find(friends.length ? pets().not("owner_id", "in", `(${friends.join(",")})`) : pets()),
+  ]);
+  return { friends: theirs, others };
 }
 
-export async function getProfile(username: string) {
-  const s = store();
-  const who = s.people.find((p) => p.username === username);
-  if (!who) return null;
-  const diary = s.meetings.filter((m) => m.userId === who.id).sort(byNewest).map(toMeetingCard);
+export const getAnimal = cache(async (slug: string) => {
+  const [client, viewer] = [await db(), await getUserId()];
+  const row = must(await client.from("animal_cards").select(CARD).eq("slug", slug).limit(1))[0];
+  if (!row) return null;
+  const animal = toCard(row);
+  const [reviews, counts, rating, favorites] = await Promise.all([
+    client.from("meetings").select(MEETING).eq("animal_id", animal.id).neq("review", "")
+      .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(50),
+    client.from("rating_counts").select("rating, people").eq("animal_id", animal.id),
+    viewer ? client.from("latest_ratings").select("rating").eq("animal_id", animal.id).eq("user_id", viewer) : null,
+    viewer ? client.from("favorites").select("animal_id").eq("user_id", viewer) : null,
+  ]);
+  const buckets = new Array<number>(10).fill(0);
+  for (const c of must(counts)) buckets[c.rating! * 2 - 1] = c.people!;
+  const mine = favorites ? must(favorites) : [];
+  return {
+    animal,
+    signedIn: viewer !== null,
+    viewerId: viewer,
+    isOwner: animal.ownerId === viewer,
+    reviews: await toMeetingCards(must(reviews)),
+    histogram: buckets,
+    favorite: mine.some((f) => f.animal_id === animal.id),
+    favoritesFull: mine.length >= MAX_FAVORITES,
+    viewerRating: (rating && must(rating)[0]?.rating) ?? 0,
+  };
+});
+
+/** One of the viewer's own diary entries, to edit. */
+export async function getMyMeeting(id: string): Promise<MeetingCard | null> {
+  const viewer = await getUserId();
+  if (!viewer || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  const rows = must(await (await db()).from("meetings").select(MEETING).eq("id", id).eq("user_id", viewer));
+  return (await toMeetingCards(rows))[0] ?? null;
+}
+
+export const getProfile = cache(async (username: string) => {
+  const [client, viewer] = [await db(), await getUserId()];
+  const row = must(await client.from("profiles").select(PERSON).eq("username", username).limit(1))[0];
+  if (!row) return null;
+  const person = toPerson(row);
+  const isViewer = person.id === viewer;
+  const [meetings, pets, favorites, follow, mine] = await Promise.all([
+    client.from("meetings").select(MEETING).eq("user_id", person.id)
+      .order("met_on", { ascending: false }).order("created_at", { ascending: false }),
+    client.from("animals").select(ANIMAL).eq("owner_id", person.id).order("name"),
+    client.from("favorites").select(`position, animal:animals!inner(${ANIMAL})`).eq("user_id", person.id).order("position"),
+    viewer ? client.from("follows").select("followed_id").eq("follower_id", viewer).eq("followed_id", person.id) : null,
+    viewer && !isViewer ? client.from("latest_ratings").select("animal_id, rating").eq("user_id", viewer) : null,
+  ]);
+  const diary = await toMeetingCards(must(meetings));
   // One entry per animal, using the latest meeting with each.
   const latest = new Map<string, MeetingCard>();
   for (const m of diary) if (!latest.has(m.animalId)) latest.set(m.animalId, m);
   const met = [...latest.values()];
-  const isViewer = who.id === s.viewerId;
-  const mine = new Map<string, number>();
-  for (const m of s.meetings.filter((m) => m.userId === s.viewerId).sort(byNewest)) {
-    if (!mine.has(m.animalId)) mine.set(m.animalId, m.rating);
-  }
+  const yours = new Map((mine ? must(mine) : []).map((m) => [m.animal_id!, m.rating!]));
   return {
-    person: who,
+    person,
     isViewer,
-    following: followedIds().has(who.id),
+    following: follow ? must(follow).length > 0 : false,
     stats: {
       animals: met.length,
-      cats: met.filter((m) => m.animal.species === "cat").length,
-      dogs: met.filter((m) => m.animal.species === "dog").length,
+      reviews: diary.filter((m) => m.review).length,
     },
-    favorites: s.favorites.filter((f) => f.userId === who.id).map((f) => s.animals.find((a) => a.id === f.animalId)!),
+    favorites: must(favorites).map((f) => toAnimal(f.animal)),
     diary,
     histogram: histogram(met.map((m) => m.rating)),
-    pets: s.animals.filter((a) => a.ownerId === who.id),
-    bothMet: isViewer
-      ? []
-      : met.filter((m) => mine.has(m.animalId)).map((m) => ({ animal: m.animal, theirs: m.rating, yours: mine.get(m.animalId)! })),
+    pets: must(pets).map(toAnimal),
+    bothMet: met.filter((m) => yours.has(m.animalId)).map((m) => ({ animal: m.animal, theirs: m.rating, yours: yours.get(m.animalId)! })),
   };
-}
+});

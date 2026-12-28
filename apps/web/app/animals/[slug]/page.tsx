@@ -5,7 +5,7 @@ import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { RatePanel } from "@/components/rating";
 import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
-import { claimAnimal, toggleFavorite } from "@/lib/actions";
+import { toggleFavorite } from "@/lib/actions";
 import { getAnimal } from "@/lib/data";
 import { plural, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/animals/[slug]">)
 export default async function AnimalPage({ params }: PageProps<"/animals/[slug]">) {
   const found = await getAnimal((await params).slug);
   if (!found) notFound();
-  const { animal, isOwner, claimed, reviews, histogram, favorite, favoritesFull, viewerRating } = found;
+  const { animal, isOwner, reviews, histogram, favorite, favoritesFull, viewerRating, signedIn, viewerId } = found;
   const photo = animal.photo?.endsWith(".svg") ? null : animal.photo;
   const backdrop = animal.backdrop ?? photo;
   return (
@@ -37,27 +37,11 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
             <h1>{animal.name}</h1>
             <p className="soft">
               {animal.looks && `${animal.looks}. `}
-              {animal.owner ? (
-                <>Lives with <Link href={`/u/${animal.owner.username}`} style={{ textDecoration: "underline", fontWeight: 600 }}>{isOwner ? "you" : animal.owner.name}</Link></>
-              ) : (
-                <>A local{animal.area && `. ${animal.area}`}</>
-              )}
+              Lives with <Link href={`/u/${animal.owner.username}`} style={{ textDecoration: "underline", fontWeight: 600 }}>{isOwner ? "you" : animal.owner.name}</Link>
             </p>
+            {isOwner && <div><Link href={`/animals/${animal.slug}/edit`} className="button quiet">Edit</Link></div>}
             {animal.about && <p className={styles.about}>{animal.about}</p>}
           </div>
-          {!animal.owner && (
-            <section className={`panel ${styles.claim}`}>
-              <div>
-                <h2>Is this your {animal.species}?</h2>
-                <p className="soft">
-                  {claimed
-                    ? "Claim sent. The person who added this page will check it."
-                    : "Claim the page and your name goes on it. Everything people have written stays."}
-                </p>
-              </div>
-              {!claimed && <form action={claimAnimal.bind(null, animal.id)}><button className="button quiet">Claim this page</button></form>}
-            </section>
-          )}
           <section className="section">
             <Heading>Reviews</Heading>
             {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
@@ -72,7 +56,10 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
                   <p className="review">{m.review}</p>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {m.photo && <img src={m.photo} alt={`${animal.name}, photographed by ${m.person.name}`} style={{ maxHeight: 280, borderRadius: 4, alignSelf: "flex-start" }} />}
-                  <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
+                  <div className={styles.row}>
+                    <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
+                    {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
+                  </div>
                 </div>
               </article>
             ))}
@@ -82,11 +69,13 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
           <div className={`panel ${styles.rate}`}>
             <h2>Rate {animal.name}</h2>
             <RatePanel key={viewerRating} slug={animal.slug} initial={viewerRating} />
-            <form action={toggleFavorite.bind(null, animal.id)} style={{ width: "100%" }}>
-              <button className="button quiet" aria-pressed={favorite} disabled={favoritesFull && !favorite} style={{ width: "100%" }}>
-                {favorite ? "Remove from favorites" : "Add to favorites"}
-              </button>
-            </form>
+            {signedIn && (
+              <form action={toggleFavorite.bind(null, animal.id)} style={{ width: "100%" }}>
+                <button className="button quiet" aria-pressed={favorite} disabled={favoritesFull && !favorite} style={{ width: "100%" }}>
+                  {favorite ? "Remove from favorites" : "Add to favorites"}
+                </button>
+              </form>
+            )}
             {favoritesFull && !favorite && <p className="muted">You already have three favorites. Remove one to add another.</p>}
           </div>
           <section className="section">

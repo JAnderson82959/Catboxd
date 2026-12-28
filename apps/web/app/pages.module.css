@@ -27,9 +27,7 @@
 .intro h1 { font-size: clamp(2.5rem, 5vw, 3.375rem); font-weight: 700; }
 .about { font: 400 1.25rem/1.5 var(--serif); max-width: 40ch; overflow-wrap: anywhere; }
 .rate { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.rate h2, .claim h2 { font-size: 1.25rem; font-weight: 600; }
-.claim { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.claim > div { flex: 1 1 240px; }
+.rate h2 { font-size: 1.25rem; font-weight: 600; }
 .average { display: flex; align-items: center; gap: 12px; }
 .average strong { font: 600 2.125rem/1 var(--serif); }
 
@@ -43,35 +41,43 @@
 .month { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .month h3 { width: 92px; padding-top: 16px; color: var(--text-muted); font-size: 1.125rem; font-weight: 600; }
 .month ul { flex: 1 1 300px; min-width: 0; }
-.entry { display: flex; align-items: center; gap: 16px; padding-block: 10px; border-bottom: 1px solid var(--line); }
 .day { width: 34px; color: var(--text-soft); font: 400 1.625rem/1 var(--serif); }
 .tiny { flex: none; width: 42px; }
+.entryRow { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); }
+.entry { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; padding-block: 10px; }
+.edit { padding-block: 11px; }
+@media (max-width: 640px) {
+  .entry { display: grid; grid-template-columns: 34px 42px 1fr; gap: 4px 14px; }
+  .entry > .day, .entry > .tiny { grid-row: 1 / 3; }
+  .entry > :last-child { grid-column: 3; }
+}
 .what { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .note { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .both { display: grid; grid-template-columns: 60px 1fr; gap: 14px; align-items: center; }
 
 .browseTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
-.search { flex: 1 1 260px; max-width: 420px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 21%), 1fr)); gap: 32px 18px; }
 .grid a { display: flex; flex-direction: column; gap: 8px; }
 
-.homes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.homes label { display: flex; flex-direction: column; gap: 4px; padding: 20px 22px; border: 2px solid var(--line); border-radius: 4px; background: var(--raised); cursor: pointer; }
-.homes label:has(:checked) { border-color: var(--accent); background: var(--selected); }
-.homes label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
-.homes strong { font: 600 1.5rem/1.2 var(--serif); }
+.results li { display: flex; align-items: center; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.results a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.results .small { flex: none; width: 48px; }
+
 .form { display: flex; flex-wrap: wrap; gap: 36px 48px; }
 .form > :first-child { flex: 1 1 220px; max-width: 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .form > :last-child { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .log { width: 100%; max-width: 520px; margin-inline: auto; padding-inline: 20px; }
 .logTop { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+.danger summary { width: fit-content; padding-block: 10px; color: var(--danger); font-weight: 600; cursor: pointer; }
+.danger[open] summary { margin-bottom: 8px; }
 .centre { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
 .signup { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 72px; min-height: 100vh; padding-block: 48px; }
 .signup > section { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .signup > main { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .signup h1 { font-size: clamp(2.25rem, 4.6vw, 3.25rem); font-weight: 600; }
+.signup .section { gap: 18px; }
 .wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .logTop > :last-child > label { flex: 1; }
 .logTitle { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

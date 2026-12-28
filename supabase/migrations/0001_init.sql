@@ -2,6 +2,11 @@
 -- Every table has row level security, because the website and the Android app
 -- both talk to Supabase directly with the signed-in person's own permissions.
 
+-- A photo is <uploader's id>/<random id>.jpg in the photos bucket, or one of the
+-- drawings that come with the sample data. Links to other sites are refused.
+create domain public.photo_path as text
+  check (value ~ '^([0-9a-f-]{36}/[0-9a-f-]{36}\.jpg|samples/[a-z]+\.svg)$');
+
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   username text not null unique check (username ~ '^[a-z0-9_]{3,24}$'),
@@ -22,7 +27,7 @@ create table public.animals (
   area text not null default '' check (char_length(area) <= 60 and area !~ '[0-9]'),
   owner_id uuid references public.profiles (id) on delete cascade,
   added_by uuid references public.profiles (id) on delete set null,
-  photo_path text,
+  photo_path public.photo_path,
   created_at timestamptz not null default now(),
   check (owner_id is null or area = '')
 );
@@ -37,7 +42,7 @@ create table public.meetings (
   met_on date not null,
   rating numeric(2, 1) not null check (rating between 0.5 and 5 and rating * 2 = trunc(rating * 2)),
   review text not null default '' check (char_length(review) <= 2000),
-  photo_path text,
+  photo_path public.photo_path,
   created_at timestamptz not null default now()
 );
 create index on public.meetings (animal_id, met_on desc);
@@ -150,21 +155,37 @@ end;
 $$;
 
 -- Each person's latest rating per animal is the one that counts.
-create view public.animal_stats with (security_invoker = true) as
-select animal_id, count(*)::int as ratings, round(avg(rating), 2) as average
-from (
-  select distinct on (animal_id, user_id) animal_id, rating
-  from public.meetings
-  order by animal_id, user_id, met_on desc, created_at desc
-) latest
-group by animal_id;
+create view public.latest_ratings with (security_invoker = true) as
+select distinct on (animal_id, user_id) animal_id, user_id, rating
+from public.meetings
+order by animal_id, user_id, met_on desc, created_at desc;
+
+-- How many people gave each rating, for the chart on an animal's page.
+create view public.rating_counts with (security_invoker = true) as
+select animal_id, rating, count(*)::int as people
+from public.latest_ratings
+group by animal_id, rating;
+
+create view public.animal_cards with (security_invoker = true) as
+select a.id, a.slug, a.name, a.species, a.looks, a.about, a.area, a.owner_id, a.added_by, a.photo_path,
+  coalesce(s.ratings, 0) as ratings, s.average, coalesce(w.people, 0) as people_this_week
+from public.animals a
+left join (
+  select animal_id, count(*)::int as ratings, round(avg(rating), 2) as average
+  from public.latest_ratings group by animal_id
+) s on s.animal_id = a.id
+left join (
+  select animal_id, count(distinct user_id)::int as people
+  from public.meetings where met_on > current_date - 7 group by animal_id
+) w on w.animal_id = a.id;
 
 -- Permissions. Start from nothing, then allow exactly what the apps need.
 revoke all on all tables in schema public from anon, authenticated;
 revoke execute on function public.decide_claim(uuid, boolean), public.handle_new_user() from public, anon, authenticated;
 grant execute on function public.decide_claim(uuid, boolean) to authenticated;
 
-grant select on public.profiles, public.animals, public.meetings, public.follows, public.likes, public.favorites, public.animal_stats
+grant select on public.profiles, public.animals, public.meetings, public.follows, public.likes, public.favorites,
+  public.latest_ratings, public.rating_counts, public.animal_cards
   to anon, authenticated;
 grant select on public.claims, public.blocks to authenticated;
 grant update (display_name, bio) on public.profiles to authenticated;
@@ -265,5 +286,7 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('photos', 'photos', true, 2097152, array['image/jpeg', 'image/webp']);
 create policy "upload to your own folder" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "see your own folder" on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "delete from your own folder" on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);

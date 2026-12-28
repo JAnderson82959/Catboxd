@@ -28,11 +28,12 @@ function PawIcon({ className }: { className?: string }) {
   );
 }
 
-export async function Header() {
+/** The top bar, and the + button, which form pages leave out. */
+export async function Header({ log = true }: { log?: boolean }) {
   const viewer = await getViewer();
   return (
     <header className={styles.header}>
-      <div className={`wrap ${styles.bar}`}>
+      <div className={`wrap ${styles.bar} ${viewer ? "" : styles.guest}`}>
         <Link href="/" className={styles.brand}>
           <svg aria-hidden width="26" height="26" viewBox="0 0 24 24">
             <path d={PAW} fill="var(--accent)" />
@@ -40,17 +41,29 @@ export async function Header() {
           Catboxd
         </Link>
         <nav aria-label="Main" className={styles.nav}>
-          <Link href="/">Friends</Link>
-          <Link href="/animals">Animals</Link>
-          <Link href={`/u/${viewer.username}`}>Diary</Link>
+          {viewer && <Link href="/">Friends</Link>}
+          <Link href="/animals">Pets</Link>
+          {viewer && <Link href={`/u/${viewer.username}`}>Diary</Link>}
         </nav>
-        <Link href="/animals" className="button" aria-label="Log an animal">
-          Log<span className={styles.wide}> an animal</span>
+        <Link href="/search" className={styles.search} aria-label="Search" title="Search">
+          <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
         </Link>
-        <Link href={`/u/${viewer.username}`} aria-label="Your profile">
-          <Avatar person={viewer} size={44} />
-        </Link>
+        {viewer ? (
+          <Link href={`/u/${viewer.username}`} aria-label="Your profile">
+            <Avatar person={viewer} size={44} />
+          </Link>
+        ) : (
+          <>
+            <Link href="/login" className="button quiet">Log in</Link>
+            <Link href="/signup" className="button">Sign up</Link>
+          </>
+        )}
       </div>
+      {viewer && log && (
+        <Link href="/log" className={styles.add} aria-label="Log a pet" title="Log a pet">
+          <svg aria-hidden width="28" height="28" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+        </Link>
+      )}
     </header>
   );
 }

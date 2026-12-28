@@ -4,11 +4,21 @@
 .brand:hover { text-decoration: none; }
 .nav { display: flex; gap: 24px; font-weight: 600; }
 .nav a { padding-block: 11px; }
+.search { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -14px; border-radius: 50%; }
+.search:hover { background: var(--raised); }
 @media (max-width: 640px) {
-  .bar { column-gap: 12px; }
+  .bar { column-gap: 8px; }
+  .brand { gap: 7px; font-size: 1.5rem; }
+  .search { margin-right: 0; }
+  .bar :global(.button) { padding-inline: 13px; }
   .nav { order: 3; width: 100%; }
-  .wide { display: none; }
+  /* Log in and Sign up fill the first row, so search joins the second. */
+  .guest .nav { width: auto; flex: 1 1 calc(100% - 60px); }
+  .guest .search { order: 4; }
 }
+
+.add { position: fixed; z-index: 10; right: max(24px, calc(50vw - 500px)); bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.add:hover { filter: brightness(1.08); }
 
 .avatar { display: grid; place-items: center; flex: none; width: var(--size); height: var(--size); border-radius: 50%; color: #fff; font-size: max(.75rem, calc(var(--size) * .38)); font-weight: 600; }
 

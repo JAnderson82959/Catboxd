@@ -1,38 +1,12 @@
 // Rules used by the website now and the Android app later.
 // Keep this file free of browser, Node and React code.
 
-export type Species = "cat" | "dog";
-
 export const MAX_RATING = 5;
 export const MAX_FAVORITES = 3;
-export const LIMITS = { name: 40, looks: 80, area: 60, about: 400, review: 2000 } as const;
-
-export interface Rated {
-  userId: string;
-  metOn: string; // YYYY-MM-DD
-  createdAt: number;
-  rating: number;
-}
+export const LIMITS = { name: 40, looks: 80, about: 400, review: 2000, displayName: 40, username: 24, bio: 160, password: 72 } as const;
 
 export function isValidRating(value: number): boolean {
   return Number.isFinite(value) && value >= 0.5 && value <= MAX_RATING && Number.isInteger(value * 2);
-}
-
-/** People can meet an animal many times. Only their latest rating counts. */
-export function latestPerPerson<T extends Rated>(meetings: readonly T[]): T[] {
-  const latest = new Map<string, T>();
-  for (const m of meetings) {
-    const seen = latest.get(m.userId);
-    if (!seen || m.metOn > seen.metOn || (m.metOn === seen.metOn && m.createdAt > seen.createdAt)) {
-      latest.set(m.userId, m);
-    }
-  }
-  return [...latest.values()];
-}
-
-export function averageRating(ratings: readonly number[]): number | null {
-  if (ratings.length === 0) return null;
-  return ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
 }
 
 /** Ten buckets: half a star up to five stars. */
@@ -60,11 +34,8 @@ export type Errors<K extends string> = Partial<Record<K, string>>;
 export type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: Errors<K> };
 
 export interface AnimalInput {
-  home: "pet" | "local";
-  species: Species;
   name: string;
   looks: string;
-  area: string;
   about: string;
 }
 type Raw = Record<string, string | undefined>;
@@ -73,22 +44,69 @@ const tooLong = (max: number) => `Keep this to ${max} characters or fewer.`;
 
 export function parseAnimal(raw: Raw): Result<AnimalInput, keyof AnimalInput> {
   const errors: Errors<keyof AnimalInput> = {};
-  const { home, species } = raw;
   const name = clean(raw.name);
   const looks = clean(raw.looks);
   const about = clean(raw.about);
-  // A pet's area would hint at the owner's address, so it is never kept.
-  const area = home === "local" ? clean(raw.area) : "";
-  if (home !== "pet" && home !== "local") errors.home = "Choose who they live with.";
-  if (species !== "cat" && species !== "dog") errors.species = "Choose cat or dog.";
   if (!name) errors.name = "Enter a name.";
   else if (name.length > LIMITS.name) errors.name = tooLong(LIMITS.name);
   if (looks.length > LIMITS.looks) errors.looks = tooLong(LIMITS.looks);
-  if (area.length > LIMITS.area) errors.area = tooLong(LIMITS.area);
-  else if (/\d/.test(area)) errors.area = "Name a neighbourhood, not an address.";
   if (about.length > LIMITS.about) errors.about = tooLong(LIMITS.about);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { home, species, name, looks, area, about } as AnimalInput };
+  return { ok: true, value: { name, looks, about } };
+}
+
+const USERNAME = /^[a-z0-9_]{3,24}$/;
+const BAD_USERNAME = "Use 3 to 24 letters, numbers or underscores.";
+export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+/** What is wrong with a new password, or null if it will do. */
+export function passwordProblem(password: string): string | null {
+  if (password.length < 8) return "Use at least 8 characters.";
+  // Supabase ignores anything past 72 bytes, so refuse it instead.
+  if (new TextEncoder().encode(password).length > LIMITS.password) return "Use a shorter password.";
+  return null;
+}
+
+export interface SignUpInput {
+  username: string;
+  email: string;
+  password: string;
+}
+export function parseSignUp(raw: Raw): Result<SignUpInput, keyof SignUpInput> {
+  const errors: Errors<keyof SignUpInput> = {};
+  const username = clean(raw.username).toLowerCase();
+  const email = clean(raw.email);
+  const password = raw.password ?? "";
+  const problem = passwordProblem(password);
+  if (!USERNAME.test(username)) errors.username = BAD_USERNAME;
+  if (!isEmail(email)) errors.email = "Enter your email address.";
+  if (problem) errors.password = problem;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { username, email, password } };
+}
+
+export interface ProfileInput {
+  name: string;
+  username: string;
+  bio: string;
+}
+export function parseProfile(raw: Raw): Result<ProfileInput, keyof ProfileInput> {
+  const errors: Errors<keyof ProfileInput> = {};
+  const name = clean(raw.name);
+  const username = clean(raw.username).toLowerCase();
+  // A bio is shown as one paragraph.
+  const bio = clean(raw.bio).replace(/\s+/g, " ");
+  if (!name) errors.name = "Enter a name.";
+  else if (name.length > LIMITS.displayName) errors.name = tooLong(LIMITS.displayName);
+  if (!USERNAME.test(username)) errors.username = BAD_USERNAME;
+  if (bio.length > LIMITS.bio) errors.bio = tooLong(LIMITS.bio);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { name, username, bio } };
+}
+
+/** Where to go after logging in. Anything that could leave the site becomes "/". */
+export function safePath(path: unknown): string {
+  return typeof path === "string" && /^\/(?![/\\])[^\\\s]*$/.test(path) ? path : "/";
 }
 
 export interface MeetingInput {

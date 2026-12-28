@@ -1,5 +1,3 @@
-import type { Species } from "@catboxd/shared";
-
 export interface Person {
   id: string;
   username: string;
@@ -10,12 +8,9 @@ export interface Animal {
   id: string;
   slug: string;
   name: string;
-  species: Species;
   looks: string;
   about: string;
-  area: string;
-  ownerId: string | null; // null means a local: no known owner
-  addedBy: string;
+  ownerId: string;
   photo: string | null;
   backdrop: string | null;
 }
@@ -27,5 +22,4 @@ export interface Meeting {
   rating: number;
   review: string;
   photo: string | null;
-  createdAt: number;
 }

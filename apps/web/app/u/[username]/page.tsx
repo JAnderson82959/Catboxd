@@ -5,7 +5,7 @@ import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFollow } from "@/lib/actions";
 import { getProfile, type MeetingCard } from "@/lib/data";
-import { dayOfMonth, monthName, monthYear } from "@/lib/format";
+import { dayOfMonth, monthName, monthYear, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
@@ -36,6 +36,9 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
           <div>
             <h1 className="title">{person.name}</h1>
             {person.bio && <p className={styles.bio}>{person.bio}</p>}
+            {isViewer && (
+              <Link href="/settings" className="button quiet" style={{ marginTop: 14 }}>Settings</Link>
+            )}
             {!isViewer && (
               <form action={toggleFollow.bind(null, person.id)} style={{ marginTop: 14 }}>
                 <button aria-pressed={following} className={`button ${following ? "quiet" : ""}`} style={{ minWidth: 112 }}>{following ? "Following" : "Follow"}</button>
@@ -43,9 +46,8 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             )}
           </div>
           <dl className={styles.stats}>
-            <div><dt className="muted">Animals</dt><dd>{stats.animals}</dd></div>
-            <div><dt className="muted">Cats</dt><dd>{stats.cats}</dd></div>
-            <div><dt className="muted">Dogs</dt><dd>{stats.dogs}</dd></div>
+            <div><dt className="muted">Pets met</dt><dd>{stats.animals}</dd></div>
+            <div><dt className="muted">Reviews</dt><dd>{stats.reviews}</dd></div>
           </dl>
         </div>
         <div className="columns">
@@ -60,7 +62,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             {(isViewer || favorites.length > 0) && (
               <section className="section">
                 <Heading>Favorites</Heading>
-                {favorites.length === 0 && <p className="soft">Choose up to three from any animal’s page.</p>}
+                {favorites.length === 0 && <p className="soft">Choose up to three from any pet’s page.</p>}
                 <div className={styles.posters}>{favorites.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
               </section>
             )}
@@ -72,7 +74,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                   <h3>{month.startsWith(thisYear) ? monthName(entries[0].metOn) : monthYear(entries[0].metOn)}</h3>
                   <ul>
                     {entries.map((m) => (
-                      <li key={m.id}>
+                      <li key={m.id} className={styles.entryRow}>
                         <Link href={`/animals/${m.animal.slug}`} className={styles.entry}>
                           <span className={styles.day}>{dayOfMonth(m.metOn)}</span>
                           <span className={styles.tiny} aria-hidden><Poster animal={m.animal} /></span>
@@ -82,6 +84,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                           </span>
                           <Stars value={m.rating} />
                         </Link>
+                        {isViewer && <Link href={`/animals/${m.animal.slug}/log/${m.id}`} aria-label={`Edit your entry for ${m.animal.name}, ${shortDate(m.metOn)}`} className={`muted ${styles.edit}`}>Edit</Link>}
                       </li>
                     ))}
                   </ul>

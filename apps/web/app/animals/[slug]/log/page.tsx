@@ -3,14 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Poster } from "@/components/ui";
-import { getAnimal } from "@/lib/data";
+import { getAnimal, requireViewer } from "@/lib/data";
 import styles from "../../../pages.module.css";
 import { LogForm } from "./form";
 
-export const metadata: Metadata = { title: "Log an animal" };
+export const metadata: Metadata = { title: "Log a pet" };
 
 export default async function LogPage({ params, searchParams }: PageProps<"/animals/[slug]/log">) {
-  const found = await getAnimal((await params).slug);
+  const { slug } = await params;
+  await requireViewer(`/animals/${slug}`);
+  const found = await getAnimal(slug);
   if (!found) notFound();
   const wanted = Number((await searchParams).rating);
   return (
