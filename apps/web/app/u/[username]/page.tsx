@@ -49,7 +49,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             )}
           </div>
           <dl className={styles.stats}>
-            <div><dt className="muted">Pets met</dt><dd>{stats.animals}</dd></div>
+            <div><dt className="muted"><Link href={`/u/${person.username}/ratings`}>Pets met</Link></dt><dd>{stats.animals}</dd></div>
             <div><dt className="muted">Reviews</dt><dd>{stats.reviews}</dd></div>
             <div><dt className="muted">{isViewer ? <Link href="/followers">Followers</Link> : "Followers"}</dt><dd>{stats.followers}</dd></div>
             <div><dt className="muted">{isViewer ? <Link href="/following">Following</Link> : "Following"}</dt><dd>{stats.following}</dd></div>
@@ -98,7 +98,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             </section>
           </div>
           <aside className="stack">
-            <section className="section"><Heading>Ratings</Heading><RatingsChart counts={histogram} /></section>
+            <section className="section"><Heading link={stats.animals ? { href: `/u/${person.username}/ratings`, label: "See all" } : undefined}>Ratings</Heading><RatingsChart counts={histogram} /></section>
             {bothMet.length > 0 && (
               <section className="section">
                 <Heading>You both met</Heading>

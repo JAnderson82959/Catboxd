@@ -89,6 +89,8 @@ summary.edit { cursor: pointer; }
 .both { display: grid; grid-template-columns: 60px 1fr; gap: 14px; align-items: center; }
 
 .browseTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
+.ratingsOf { min-width: 0; overflow-wrap: anywhere; }
+.arrow { margin-left: 6px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(140px, 21%), 1fr)); gap: 32px 18px; }
 .grid a { display: flex; flex-direction: column; gap: 8px; }

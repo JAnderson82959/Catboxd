@@ -418,11 +418,25 @@ export async function getReportTarget(kind: unknown, id: unknown): Promise<{ kin
   return null;
 }
 
+export const getPerson = cache(async (username: string): Promise<Person | null> => {
+  const row = must(await (await db()).from("profiles").select(PERSON).eq("username", username).limit(1))[0];
+  return row ? toPerson(row) : null;
+});
+
+export type RatingSort = "date" | "rating" | "name";
+/** Someone's latest rating of every pet they have rated. Equal ones go newest first. */
+export async function listRatings(personId: string, sort: RatingSort, ascending: boolean, limit: number): Promise<{ ratings: MeetingCard[]; total: number }> {
+  let query = (await db()).from("latest_ratings").select(MEETING, { count: "exact" }).eq("user_id", personId);
+  if (sort === "rating") query = query.order("rating", { ascending });
+  if (sort === "name") query = query.order("animal(name)", { ascending });
+  const byDate = { ascending: sort === "date" && ascending };
+  const result = await query.order("met_on", byDate).order("created_at", byDate).order("id").limit(limit);
+  return { ratings: await toMeetingCards(must(result) as MeetingRow[]), total: result.count ?? 0 };
+}
+
 export const getProfile = cache(async (username: string) => {
-  const [client, viewer] = [await db(), await getUserId()];
-  const row = must(await client.from("profiles").select(PERSON).eq("username", username).limit(1))[0];
-  if (!row) return null;
-  const person = toPerson(row);
+  const [client, viewer, person] = [await db(), await getUserId(), await getPerson(username)];
+  if (!person) return null;
   const isViewer = person.id === viewer;
   const [meetings, pets, favorites, follow, mine, followers, followed] = await Promise.all([
     client.from("meetings").select(MEETING).eq("user_id", person.id)
