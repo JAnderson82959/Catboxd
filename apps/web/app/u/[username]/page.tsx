@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Italics } from "@/components/review-text";
 import { Stars } from "@/components/stars";
 import { Danger } from "@/components/danger";
 import { Avatar, EntryPoster, Header, Heading, Poster, RatingsChart } from "@/components/ui";
@@ -83,7 +84,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                           <span className={styles.tiny} aria-hidden><EntryPoster entry={m} /></span>
                           <span className={styles.what}>
                             <span className={styles.serif}>{m.animal.name}</span>
-                            {m.isReview && <span className={`muted ${styles.note}`}>{m.review || (m.photo ? "Photo" : m.tags.join(", "))}</span>}
+                            {m.isReview && <span className={`muted ${styles.note}`}>{m.review ? <Italics text={m.review} /> : m.photo ? "Photo" : m.tags.join(", ")}</span>}
                           </span>
                           <Stars value={m.rating} />
                         </Link>

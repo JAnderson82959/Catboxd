@@ -146,6 +146,21 @@ export function parseTags(raw: string | undefined): string[] {
   return [...new Set(tags.filter(Boolean))];
 }
 
+export interface Part { text: string; italic: boolean }
+/** Splits a review at *asterisks*, which make italics. Ones that aren't around words, like 2 * 3, stay as they are. */
+export function italics(review: string): Part[] {
+  const parts: Part[] = [];
+  const add = (text: string, italic: boolean) => { if (text) parts.push({ text, italic }); };
+  let end = 0;
+  for (const m of review.matchAll(/(?<![\w*])(\*{1,3})(?![\s*])([^*\n]+)(?<!\s)\1(?![\w*])/g)) {
+    add(review.slice(end, m.index), false);
+    add(m[2]!, true);
+    end = m.index + m[0].length;
+  }
+  add(review.slice(end), false);
+  return parts;
+}
+
 /** The start of a long review, or null if it is short enough to show whole. */
 export function shorten(review: string, most = 500): string | null {
   const characters = [...review.trimEnd()];

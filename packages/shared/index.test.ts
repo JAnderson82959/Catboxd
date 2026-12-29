@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, shorten, slugify, timeAgo } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, italics, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, shorten, slugify, timeAgo } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -46,6 +46,20 @@ test("reviews are 3000 characters at most, and long ones are shortened", () => {
   assert.equal(shorten("abcd ".repeat(99) + "abcde fgh"), "abcd ".repeat(99) + "abcde");
   // An emoji is never cut in half.
   assert.equal(shorten("🐈".repeat(600)), "🐈".repeat(500));
+});
+
+test("text within asterisks is in italics", () => {
+  const show = (review: string) => italics(review).map((p) => (p.italic ? `<${p.text}>` : p.text)).join("");
+  assert.equal(show("He is *so* rude, *and he knows it*."), "He is <so> rude, <and he knows it>.");
+  assert.equal(show("*All of it*"), "<All of it>");
+  assert.equal(show("(*really*) \"*really*\"\n*twice* *over*"), "(<really>) \"<really>\"\n<twice> <over>");
+  assert.equal(show("**loud** ***louder***"), "<loud> <louder>");
+  assert.equal(show("猫*很*好"), "猫<很>好");
+  for (const plain of ["", "No stars", "2 * 3 * 4", "2*3*4", "One * alone", "*not closed", "* a list\n* of things", "****", "*over\ntwo lines*"]) assert.equal(show(plain), plain);
+  // Slow patterns could freeze the page.
+  const start = performance.now();
+  for (const text of ["*a ".repeat(1000), "*".repeat(3000), "*" + "a ".repeat(1500)]) italics(text);
+  assert.ok(performance.now() - start < 200);
 });
 
 test("tags are split at commas and tidied", () => {
