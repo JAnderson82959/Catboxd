@@ -58,14 +58,14 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
               <section className="section">
                 <Heading link={isViewer ? { href: "/animals/new", label: "Add a pet" } : undefined}>Pets</Heading>
                 {pets.length === 0 && <p className="soft">You have not added any pets.</p>}
-                <div className={styles.posters}>{pets.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
+                <div className={styles.posters}>{pets.map((a) => <Link key={a.id} href={`/animals/${a.slug}`} className={styles.titled}><Poster animal={a} /><span className={styles.serif}>{a.name}</span></Link>)}</div>
               </section>
             )}
             {(isViewer || favorites.length > 0) && (
               <section className="section">
                 <Heading>Favorites</Heading>
                 {favorites.length === 0 && <p className="soft">Choose up to three from any pet’s page.</p>}
-                <div className={styles.posters}>{favorites.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
+                <div className={styles.posters}>{favorites.map((a) => <Link key={a.id} href={`/animals/${a.slug}`} className={styles.titled}><Poster animal={a} /><span className={styles.serif}>{a.name}</span></Link>)}</div>
               </section>
             )}
             <section className="section">

@@ -36,8 +36,8 @@ export function PetForm({ pet }: { pet?: Animal }) {
     >
       <div className={styles.form}>
         <div>
-          <PhotoInput label="Add a photo" ratio="2 / 3" error={errors.photo} current={pet?.photo} />
-          <p className="muted">Their name is set on the photo to make a poster. We remove the location.</p>
+          <PhotoInput label="Add a photo" frame={2 / 3} error={errors.photo} current={pet?.photo} />
+          <p className="muted">We remove the location from photos.</p>
         </div>
         <div>
           {field("name", "Name")}

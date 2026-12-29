@@ -147,3 +147,20 @@ export function entryDate(theirs: string | undefined, now: Date = new Date()): s
   const near = [0, -1, 1].map((days) => new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10));
   return near.find((day) => day === theirs) ?? near[0];
 }
+
+/** Where a photo sits in its frame: the point in the middle, from 0 to 1, and how far in. */
+export interface PhotoView {
+  x: number;
+  y: number;
+  zoom: number;
+}
+/**
+ * The part of a photo that fills a frame, as fractions of the photo. Shapes are
+ * width divided by height. Never goes past the photo's edges.
+ */
+export function cropBox(photo: number, frame: number, { x, y, zoom }: PhotoView) {
+  const width = Math.min(1, frame / photo) / zoom;
+  const height = Math.min(1, photo / frame) / zoom;
+  const start = (middle: number, size: number) => Math.min(Math.max(middle - size / 2, 0), 1 - size);
+  return { left: start(x, width), top: start(y, height), width, height };
+}

@@ -37,6 +37,7 @@ export default async function Browse({ searchParams }: PageProps<"/animals">) {
             {animals.map((a) => (
               <Link key={a.id} href={`/animals/${a.slug}`}>
                 <Poster animal={a} />
+                <span className={styles.serif}>{a.name}</span>
                 <span className={`${styles.row} muted`}><AverageStars average={a.average} />{a.ratings ? plural(a.ratings, "rating") : "Not rated yet"}</span>
                 <span>Lives with {a.owner.name}</span>
               </Link>

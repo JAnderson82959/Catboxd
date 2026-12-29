@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { entryDate, histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
+import { cropBox, entryDate, histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -56,4 +56,16 @@ test("a report needs a reason, and details when the reason is something else", (
   assert.ok(parseReport({ reason: "Spam" }).ok);
   assert.ok(parseReport({ reason: "Something else", details: "It is a horse" }).ok);
   for (const bad of [{}, { reason: "Made up" }, { reason: "Something else", details: " " }, { reason: "Spam", details: "x".repeat(901) }]) assert.ok(!parseReport(bad).ok);
+});
+
+test("a photo always fills its frame, whatever its shape or position", () => {
+  const middle = { x: 0.5, y: 0.5, zoom: 1 };
+  assert.deepEqual(cropBox(2, 1, middle), { left: 0.25, top: 0, width: 0.5, height: 1 });
+  assert.deepEqual(cropBox(0.5, 1, middle), { left: 0, top: 0.25, width: 1, height: 0.5 });
+  assert.deepEqual(cropBox(1, 1, { x: 0, y: 1, zoom: 2 }), { left: 0, top: 0.5, width: 0.5, height: 0.5 });
+  for (const photo of [0.3, 2 / 3, 1.5, 4]) for (const x of [-1, 0.2, 2]) for (const zoom of [1, 2.7]) {
+    const box = cropBox(photo, 2 / 3, { x, y: x, zoom });
+    assert.ok(box.left >= 0 && box.top >= 0 && box.left + box.width <= 1 + 1e-9 && box.top + box.height <= 1 + 1e-9);
+    assert.ok(Math.abs((box.width * photo) / box.height - 2 / 3) < 1e-9, "keeps the frame's shape");
+  }
 });

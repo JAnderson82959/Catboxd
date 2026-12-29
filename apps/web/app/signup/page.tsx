@@ -16,7 +16,7 @@ export default async function SignUp() {
       <section>
         <h1>Rate every cat you meet</h1>
         <p className="soft" style={{ fontSize: "1.1875rem", maxWidth: "40ch" }}>Dogs too. Keep a diary, follow your friends, and let people rate your own.</p>
-        <div className={styles.wall}>{animals.map((a) => <Link key={a.id} href={`/animals/${a.slug}`}><Poster animal={a} /></Link>)}</div>
+        <div className={styles.wall}>{animals.map((a) => <Link key={a.id} href={`/animals/${a.slug}`} aria-label={a.name}><Poster animal={a} /></Link>)}</div>
       </section>
       <main>
         <h2 style={{ fontSize: "1.875rem" }}>Create an account</h2>

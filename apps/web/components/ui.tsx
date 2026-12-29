@@ -77,15 +77,10 @@ export function Heading({ children, as: Tag = "h2", link }: { children: ReactNod
   );
 }
 
-function titleSize(name: string) {
-  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
-  return `${Math.min(24, Math.max(9, 145 / Math.max(longest, name.length * 0.7)))}cqw`;
-}
-/** A photo cropped to a film poster, with the animal's name set on it. */
-export function Poster({ animal }: { animal: Pick<Animal, "name" | "photo"> }) {
-  const illustrated = animal.photo?.endsWith(".svg");
+/** A photo cropped to a film poster. Whatever shows it also says the animal's name. */
+export function Poster({ animal }: { animal: Pick<Animal, "photo"> }) {
   return (
-    <span className={`${styles.poster} ${animal.photo && !illustrated ? styles.scrim : ""}`}>
+    <span className={styles.poster}>
       {animal.photo ? (
         // Photos are already resized before upload.
         // eslint-disable-next-line @next/next/no-img-element
@@ -93,7 +88,6 @@ export function Poster({ animal }: { animal: Pick<Animal, "name" | "photo"> }) {
       ) : (
         <PawIcon className={styles.blank} />
       )}
-      <span className={styles.name} style={{ fontSize: titleSize(animal.name) }}>{animal.name}</span>
     </span>
   );
 }

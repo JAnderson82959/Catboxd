@@ -30,7 +30,7 @@ export function LogForm({ animalId, rating: initial, poster, meeting }: { animal
       }}
       className="section"
     >
-      <div className={styles.logTop}>{poster}<PhotoInput label="Add your photo" ratio="auto" error={errors.photo} current={meeting?.photo} /></div>
+      <div className={styles.logTop}>{poster}<PhotoInput label="Add your photo" error={errors.photo} current={meeting?.photo} /></div>
       <div className={styles.centre}>
         <RatingInput name="rating" value={rating} onChange={setRating} width={260} />
         {errors.rating && <p className="error" role="alert">{errors.rating}</p>}

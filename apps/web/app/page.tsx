@@ -20,7 +20,7 @@ export default async function Feed() {
           <ul className={styles.recent}>
             {recent.map((m) => (
               <li key={m.id}>
-                <Link href={`/animals/${m.animal.slug}`}><Poster animal={m.animal} /></Link>
+                <Link href={`/animals/${m.animal.slug}`} className={styles.titled}><Poster animal={m.animal} /><span className={styles.serif}>{m.animal.name}</span></Link>
                 <Link href={`/u/${m.person.username}`} className={`${styles.row} ${styles.strong}`}>
                   <Avatar person={m.person} size={26} />{m.person.name}
                 </Link>
@@ -51,7 +51,7 @@ export default async function Feed() {
               <Heading>Popular this week</Heading>
               <div className={styles.pair}>
                 {popular.map(({ animal, count }) => (
-                  <Link key={animal.id} href={`/animals/${animal.slug}`} className="muted"><Poster animal={animal} />{plural(count, "new rating")}</Link>
+                  <Link key={animal.id} href={`/animals/${animal.slug}`} className="muted"><Poster animal={animal} /><span className={styles.serif}>{animal.name}</span>{plural(count, "new rating")}</Link>
                 ))}
               </div>
             </section>
