@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
-import { Avatar, Header, Heading, Poster, ReviewPhoto, Tags } from "@/components/ui";
+import { Avatar, EntryPoster, Header, Heading, Poster, ReviewPhoto, Tags } from "@/components/ui";
 import { getFeed, getViewer } from "@/lib/data";
 import { entryTime, plural } from "@/lib/format";
 import styles from "./pages.module.css";
@@ -21,7 +21,7 @@ export default async function Feed() {
           <ul className={styles.recent}>
             {recent.map((m) => (
               <li key={m.id}>
-                <Link href={`/animals/${m.animal.slug}`} className={styles.titled}><Poster animal={m.photo ? { photo: m.photo } : m.animal} /><span className={styles.serif}>{m.animal.name}</span></Link>
+                <Link href={`/animals/${m.animal.slug}`} className={styles.titled}><EntryPoster entry={m} /><span className={styles.serif}>{m.animal.name}</span></Link>
                 <Link href={`/u/${m.person.username}`} className={`${styles.row} ${styles.strong}`}>
                   <Avatar person={m.person} size={26} />{m.person.name}
                 </Link>

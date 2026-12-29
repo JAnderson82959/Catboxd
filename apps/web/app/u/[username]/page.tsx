@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Stars } from "@/components/stars";
 import { Danger } from "@/components/danger";
-import { Avatar, Header, Heading, Poster, RatingsChart } from "@/components/ui";
+import { Avatar, EntryPoster, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFollow } from "@/lib/actions";
 import { blockPerson } from "@/lib/safety-actions";
 import { getProfile, type MeetingCard } from "@/lib/data";
@@ -80,7 +80,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                       <li key={m.id} className={styles.entryRow}>
                         <Link href={`/animals/${m.animal.slug}`} className={styles.entry}>
                           <span className={styles.day}>{dayOfMonth(m.metOn)}</span>
-                          <span className={styles.tiny} aria-hidden><Poster animal={m.animal} /></span>
+                          <span className={styles.tiny} aria-hidden><EntryPoster entry={m} /></span>
                           <span className={styles.what}>
                             <span className={styles.serif}>{m.animal.name}</span>
                             {m.isReview && <span className={`muted ${styles.note}`}>{m.review || (m.photo ? "Photo" : m.tags.join(", "))}</span>}

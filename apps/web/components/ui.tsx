@@ -94,6 +94,9 @@ export function Poster({ animal }: { animal: Pick<Animal, "photo"> }) {
   );
 }
 
+/** The photo from this entry, or the pet's own if it has none. */
+export const EntryPoster = ({ entry }: { entry: MeetingCard }) => <Poster animal={entry.photo ? { photo: entry.photo } : entry.animal} />;
+
 export function ReviewPhoto({ review: { photo, animal, person } }: { review: MeetingCard }) {
   if (!photo) return null;
   // eslint-disable-next-line @next/next/no-img-element
