@@ -18,7 +18,7 @@ export default async function Feed() {
         {!viewer && (
           <section className={styles.welcome}>
             <h1>Rate and review your friends’ pets.</h1>
-            <p className="soft">Add your own pets and see what your friends think of them.</p>
+            <p className="soft">Add your own pets and see what others think of them.</p>
             <div><Link href="/signup" className="button">Create an account</Link></div>
           </section>
         )}
