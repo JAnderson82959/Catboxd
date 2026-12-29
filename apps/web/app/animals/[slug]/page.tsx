@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
-import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
+import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart, ReviewPhoto } from "@/components/ui";
 import { toggleFavorite } from "@/lib/actions";
 import { getAnimal, type FriendRating } from "@/lib/data";
 import { plural, shortDate } from "@/lib/format";
@@ -63,9 +63,8 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
                   <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
                   <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
                 </div>
-                <p className="review">{m.review}</p>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {m.photo && <img src={m.photo} alt={`${animal.name}, photographed by ${m.person.name}`} style={{ maxHeight: 280, borderRadius: 4, alignSelf: "flex-start" }} />}
+                {m.review && <p className="review">{m.review}</p>}
+                <ReviewPhoto review={m} />
                 <div className={styles.row}>
                   <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
                   {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}

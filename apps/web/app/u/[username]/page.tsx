@@ -82,7 +82,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                           <span className={styles.tiny} aria-hidden><Poster animal={m.animal} /></span>
                           <span className={styles.what}>
                             <span className={styles.serif}>{m.animal.name}</span>
-                            {m.review && <span className={`muted ${styles.note}`}>{m.review}</span>}
+                            {m.isReview && <span className={`muted ${styles.note}`}>{m.review || "Photo"}</span>}
                           </span>
                           <Stars value={m.rating} />
                         </Link>

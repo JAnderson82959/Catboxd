@@ -307,6 +307,28 @@ test("notifications are other people's entries for your pets, and only you see t
   assert.equal((await as<{ is_new: boolean }>(JO, "select is_new from notifications"))[0].is_new, true, "only your own are marked");
 });
 
+test("a photo without text is a review, and stars alone are not", async () => {
+  const { rate, send } = await notifying();
+  await rate(PRIYA, 5);
+  const kinds = async () => {
+    const [{ rows: [entry] }, [latest], [told]] = [
+      await db.query<{ is_review: boolean }>("select is_review from meetings"),
+      await as<{ is_review: boolean }>(null, "select is_review from latest_ratings"),
+      await as<{ is_review: boolean }>(HANA, "select is_review from notifications"),
+    ];
+    return [entry.is_review, latest.is_review, told.is_review];
+  };
+  assert.deepEqual(await kinds(), [false, false, false]);
+  await as(PRIYA, "update meetings set photo_path = $1", [`${PRIYA}/${JO}.jpg`]);
+  assert.deepEqual(await kinds(), [true, true, true]);
+  assert.equal((await send())[0].body.subject, "priya_2 reviewed Miso");
+  await as(PRIYA, "update meetings set photo_path = null");
+  assert.deepEqual(await kinds(), [false, false, false]);
+  await as(PRIYA, "update meetings set review = 'Good cat'");
+  assert.deepEqual(await kinds(), [true, true, true]);
+  await assert.rejects(as(PRIYA, "update meetings set is_review = true"), /can only be updated to DEFAULT/);
+});
+
 test("notification settings are private", async () => {
   await notifying();
   assert.deepEqual((await as<{ user_id: string }>(JO, "select user_id, seen_at, email_since from notification_settings")).map((r) => r.user_id), [JO]);

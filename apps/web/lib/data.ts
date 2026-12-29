@@ -24,13 +24,13 @@ const PERSON = "id, username, display_name, bio";
 const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
 const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
 const MEETING =
-  `id, user_id, animal_id, met_on, created_at, rating, review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
+  `id, user_id, animal_id, met_on, created_at, rating, review, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
 
 interface PersonRow { id: string; username: string; display_name: string; bio: string }
 // Columns of a view are always typed as possibly null.
 type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
 interface MeetingRow {
-  id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; photo_path: unknown;
+  id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; is_review: boolean | null; photo_path: unknown;
   person: PersonRow; animal: AnimalRow; likes: { count: number }[];
 }
 
@@ -68,7 +68,7 @@ const toCard = (a: AnimalRow & { ratings: number | null; average: number | null;
 
 async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
   const viewer = await getUserId();
-  const reviewed = rows.filter((m) => m.review).map((m) => m.id).slice(0, 100);
+  const reviewed = rows.filter((m) => m.is_review).map((m) => m.id).slice(0, 100);
   const liked = new Set(
     viewer && reviewed.length
       ? must(await (await db()).from("likes").select("meeting_id").eq("user_id", viewer).in("meeting_id", reviewed)).map((l) => l.meeting_id)
@@ -82,6 +82,7 @@ async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
     createdAt: m.created_at,
     rating: m.rating,
     review: m.review,
+    isReview: m.is_review ?? false,
     photo: photoUrl(m.photo_path),
     person: toPerson(m.person),
     animal: toAnimal(m.animal),
@@ -126,7 +127,7 @@ export async function getFeed() {
   const week = () => client.from("animal_cards").select(`${ANIMAL}, people_this_week`);
   const [recent, reviews, popular, pets] = await Promise.all([
     latest(),
-    latest().neq("review", ""),
+    latest().eq("is_review", true),
     week().gt("people_this_week", 0).order("people_this_week", { ascending: false }).order("name").limit(4),
     viewer ? week().eq("owner_id", viewer).order("name") : null,
   ]);
@@ -205,7 +206,7 @@ export const getAnimal = cache(async (slug: string) => {
   if (!row) return null;
   const animal = toCard(row);
   const [reviews, counts, favorites, friends] = await Promise.all([
-    client.from("meetings").select(MEETING).eq("animal_id", animal.id).neq("review", "")
+    client.from("meetings").select(MEETING).eq("animal_id", animal.id).eq("is_review", true)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(50),
     client.from("rating_counts").select("rating, people").eq("animal_id", animal.id),
     viewer ? client.from("favorites").select("animal_id").eq("user_id", viewer) : null,
@@ -241,11 +242,11 @@ export interface Notification {
 /** Other people's entries for the viewer's pets, newest first. */
 export async function getNotifications(): Promise<Notification[]> {
   const rows = must(await (await db()).from("notifications")
-    .select(`id, rating, review, met_on, created_at, is_new, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL})` as const)
+    .select(`id, rating, is_review, met_on, created_at, is_new, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL})` as const)
     .order("created_at", { ascending: false }).limit(50));
   return rows.map((n) => ({
     id: n.id, person: toPerson(n.person), animal: toAnimal(n.animal), rating: n.rating,
-    reviewed: n.review !== "", metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
+    reviewed: n.is_review ?? false, metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
   }));
 }
 export async function countNewNotifications(): Promise<number> {
@@ -321,7 +322,7 @@ export const getProfile = cache(async (username: string) => {
     following: follow ? must(follow).length > 0 : false,
     stats: {
       animals: met.length,
-      reviews: diary.filter((m) => m.review).length,
+      reviews: diary.filter((m) => m.isReview).length,
     },
     favorites: must(favorites).map((f) => toAnimal(f.animal)),
     diary,

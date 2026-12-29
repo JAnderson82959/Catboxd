@@ -149,14 +149,14 @@ isOneToOne: false
                   ]
                 },"meetings": {
                   Row: {
-                    "animal_id": string,"created_at": string,"id": string,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "animal_id": string,"created_at"?: string,"id"?: string,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"user_id": string
+                    "animal_id": string,"created_at"?: string,"id"?: string,"is_review"?: never,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"user_id": string
                   }
                   Update: {
-                    "animal_id"?: string,"created_at"?: string,"id"?: string,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"user_id"?: string
+                    "animal_id"?: string,"created_at"?: string,"id"?: string,"is_review"?: never,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -308,7 +308,7 @@ isOneToOne: false
                   ]
                 },"latest_ratings": {
                   Row: {
-                    "animal_id": string,"created_at": string,"id": string,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -334,7 +334,7 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "animal_id": string,"created_at": string,"id": string,"is_new": boolean | null,"met_on": string,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"id": string,"is_new": boolean | null,"is_review": boolean,"met_on": string,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Relationships: [

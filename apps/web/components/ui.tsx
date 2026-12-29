@@ -1,7 +1,7 @@
 import { roundToHalf } from "@catboxd/shared";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { countNewNotifications, getViewer } from "@/lib/data";
+import { countNewNotifications, getViewer, type MeetingCard } from "@/lib/data";
 import type { Animal, Person } from "@/lib/types";
 import { Bell } from "./bell";
 import { Stars } from "./stars";
@@ -92,6 +92,12 @@ export function Poster({ animal }: { animal: Pick<Animal, "photo"> }) {
       )}
     </span>
   );
+}
+
+export function ReviewPhoto({ review: { photo, animal, person } }: { review: MeetingCard }) {
+  if (!photo) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={photo} alt={`${animal.name}, photographed by ${person.name}`} className={styles.reviewPhoto} />;
 }
 
 export function RatingsChart({ counts }: { counts: number[] }) {

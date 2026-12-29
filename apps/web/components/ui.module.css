@@ -48,6 +48,8 @@
 .poster img { width: 100%; height: 100%; object-fit: cover; }
 .blank { position: absolute; inset: 35% 28% auto; color: var(--control-line); }
 
+.reviewPhoto { align-self: flex-start; max-height: 280px; border-radius: 4px; }
+
 .stars { display: block; width: var(--width); height: auto; flex: none; }
 .rater { position: relative; width: var(--width); max-width: 100%; }
 .rater .stars { width: 100%; }
