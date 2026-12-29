@@ -158,6 +158,20 @@ export function entryDate(theirs: string | undefined, now: Date = new Date()): s
   return near.find((day) => day === theirs) ?? near[0];
 }
 
+/**
+ * How long ago something was saved, or null after a week, when the date says
+ * more. "Today" would depend on where the reader is, and the server cannot tell.
+ */
+export function timeAgo(saved: string, now: Date = new Date()): string | null {
+  const minutes = Math.floor((now.getTime() - new Date(saved).getTime()) / 60_000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return days < 7 ? `${days}d ago` : null;
+}
+
 /** Where a photo sits in its frame: the point in the middle, from 0 to 1, and how far in. */
 export interface PhotoView {
   x: number;

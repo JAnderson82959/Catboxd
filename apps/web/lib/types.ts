@@ -19,6 +19,7 @@ export interface Meeting {
   userId: string;
   animalId: string;
   metOn: string;
+  createdAt: string;
   rating: number;
   review: string;
   photo: string | null;

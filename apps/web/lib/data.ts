@@ -24,13 +24,13 @@ const PERSON = "id, username, display_name, bio";
 const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
 const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
 const MEETING =
-  `id, user_id, animal_id, met_on, rating, review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
+  `id, user_id, animal_id, met_on, created_at, rating, review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
 
 interface PersonRow { id: string; username: string; display_name: string; bio: string }
 // Columns of a view are always typed as possibly null.
 type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
 interface MeetingRow {
-  id: string; user_id: string; animal_id: string; met_on: string; rating: number; review: string; photo_path: unknown;
+  id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; photo_path: unknown;
   person: PersonRow; animal: AnimalRow; likes: { count: number }[];
 }
 
@@ -79,6 +79,7 @@ async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
     userId: m.user_id,
     animalId: m.animal_id,
     metOn: m.met_on,
+    createdAt: m.created_at,
     rating: m.rating,
     review: m.review,
     photo: photoUrl(m.photo_path),

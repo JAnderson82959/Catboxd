@@ -3,7 +3,7 @@ import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster } from "@/components/ui";
 import { getFeed, getViewer } from "@/lib/data";
-import { plural, relativeDay } from "@/lib/format";
+import { entryTime, plural } from "@/lib/format";
 import styles from "./pages.module.css";
 
 export default async function Feed() {
@@ -25,7 +25,7 @@ export default async function Feed() {
                 <Link href={`/u/${m.person.username}`} className={`${styles.row} ${styles.strong}`}>
                   <Avatar person={m.person} size={26} />{m.person.name}
                 </Link>
-                <span className={`${styles.row} ${styles.between} muted`}><Stars value={m.rating} />{relativeDay(m.metOn)}</span>
+                <span className={`${styles.row} ${styles.between} muted`}><Stars value={m.rating} />{entryTime(m)}</span>
               </li>
             ))}
           </ul>

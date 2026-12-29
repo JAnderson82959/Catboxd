@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify, timeAgo } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -78,4 +78,11 @@ test("a photo always fills its frame, whatever its shape or position", () => {
     assert.ok(box.left >= 0 && box.top >= 0 && box.left + box.width <= 1 + 1e-9 && box.top + box.height <= 1 + 1e-9);
     assert.ok(Math.abs((box.width * photo) / box.height - 2 / 3) < 1e-9, "keeps the frame's shape");
   }
+});
+
+test("times say how long ago, whatever day it is where you are", () => {
+  const ago = (minutes: number) => timeAgo(new Date(now.getTime() - minutes * 60_000).toISOString(), now);
+  assert.deepEqual([-1, 0.5, 1, 59, 60, 1439, 1440, 10079, 10080].map(ago), ["Just now", "Just now", "1m ago", "59m ago", "1h ago", "23h ago", "1d ago", "6d ago", null]);
+  // 8pm on the 28th in California is already the 29th in UTC. It is still not yesterday.
+  assert.equal(timeAgo("2026-12-29T04:11:47.815296+00:00", new Date("2026-12-29T04:13:00Z")), "1m ago");
 });
