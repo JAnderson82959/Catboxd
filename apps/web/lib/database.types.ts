@@ -183,14 +183,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "animal_id": string | null,"created_at": string,"id": string,"meeting_id": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null
+                    "animal_id": string | null,"created_at": string,"email_request": number | null,"emailed_at": string | null,"id": string,"meeting_id": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "animal_id"?: string | null,"created_at"?: string,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null
+                    "animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null
                   }
                   Update: {
-                    "animal_id"?: string | null,"created_at"?: string,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null
+                    "animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -333,6 +333,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"id": string,"username": string
             }[]
+                           },
+"send_report_email":
+{ Args: { "endpoint"?: string }; Returns: undefined
                            }
           }
           Enums: {

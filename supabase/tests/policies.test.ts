@@ -175,6 +175,45 @@ test("animals with no owner go to whoever added them, with their reviews", async
   assert.deepEqual((await old.query("select slug, owner_id, ratings from animal_cards")).rows, [{ slug: "kept", owner_id: JO, ratings: 1 }]);
 });
 
+test("new reports are emailed once, without private details, and again if sending failed", async () => {
+  // Stand-ins for Supabase's secrets and web requests. Each request is kept to look at.
+  await db.exec(`
+    create schema vault; create table vault.decrypted_secrets (name text, decrypted_secret text);
+    create schema net; create table net._http_response (id bigint, status_code int);
+    create table net.sent (id bigint generated always as identity, url text, headers jsonb, body jsonb);
+    create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as
+      $$ insert into net.sent (url, headers, body) values ($1, $2, $3) returning id $$;
+    delete from reports;`);
+  const run = () => db.exec("select send_report_email()");
+  const sent = async () => (await db.query<{ id: number; url: string; body: { to: string[]; subject: string; text: string } }>("select * from net.sent order by id")).rows;
+  await denied(as(JO, "select send_report_email()"));
+  await denied(as(null, "select send_report_email()"));
+
+  await as(JO, "insert into reports (reporter_id, animal_id, reason) values ($1, $2, 'Secret note')", [JO, miso]);
+  await run();
+  assert.equal((await sent()).length, 0, "nothing is sent before it is set up");
+  await db.exec("insert into vault.decrypted_secrets values ('report_email_key', 'k'), ('report_email_to', 'me@example.com')");
+  await run();
+  await run();
+  const [first, ...rest] = await sent();
+  assert.equal(rest.length, 0);
+  assert.equal(first.url, "https://api.resend.com/emails");
+  assert.deepEqual([first.body.to, first.body.subject], [["me@example.com"], "New report on Catboxd"]);
+  assert.match(first.body.text, /^- Pet: https:\/\/catboxd\.fyi\/animals\/miso\n/);
+  assert.doesNotMatch(first.body.text, /Secret|jo_r/);
+
+  // The first one failed, so it goes out again along with a newer report.
+  await db.query("insert into net._http_response values ($1, 500)", [first.id]);
+  await as(HANA, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Rude')", [HANA, PRIYA]);
+  await run();
+  const second = (await sent())[1];
+  assert.equal(second.body.subject, "2 new reports on Catboxd");
+  await db.query("insert into net._http_response values ($1, 200)", [second.id]);
+  await run();
+  assert.equal((await sent()).length, 2);
+  await denied(as(JO, "insert into reports (reporter_id, profile_id, reason, emailed_at) values ($1, $2, 'Hidden', now())", [JO, HANA]));
+});
+
 // Last, because it removes someone the other tests use.
 test("deleting an account removes that person and their pets", async () => {
   await denied(as(null, "select delete_account()"));

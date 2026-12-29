@@ -50,4 +50,6 @@ npm run build
 - Each meeting is its own diary entry. Only a person's latest rating counts in an average.
 - Reports from people are in the `report_queue` view, which only the Supabase dashboard can
   open. Delete the reported row there if it breaks the rules.
+- New reports are emailed once an hour, if there are any. This needs two secrets in the dashboard's
+  Vault: `report_email_key` (a Resend key that can only send) and `report_email_to` (your address).
 - Photos are redrawn in the browser before upload, which removes their location.
