@@ -19,7 +19,7 @@
   --sans: var(--font-sans), system-ui, sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.5 var(--sans); }
+body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.5 var(--sans); }
 h1, h2, h3, p, dl, dd, ul, figure, fieldset { margin: 0; padding: 0; }
 fieldset { border: 0; min-width: 0; }
 ul { list-style: none; }
@@ -35,7 +35,13 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 
 .wrap { width: 100%; max-width: 1048px; margin-inline: auto; padding-inline: 24px; }
 /* Room at the bottom so the + button never covers the last thing on a page. */
-.page { padding-block: 24px 112px; display: flex; flex-direction: column; gap: 44px; }
+.footer { margin-top: auto; display: flex; flex-wrap: wrap; gap: 0 20px; padding-block: 12px 96px; color: var(--text-muted); font-size: .9375rem; }
+.footer > * { padding-block: 10px; }
+.prose { max-width: 720px; }
+.page.prose { gap: 14px; }
+.prose h2 { margin-top: 14px; font-size: 1.3125rem; font-weight: 600; }
+.prose ul { padding-left: 20px; list-style: disc; }
+.page { padding-block: 24px 48px; display: flex; flex-direction: column; gap: 44px; }
 .title { font-size: 2.5rem; font-weight: 700; }
 .columns { display: flex; flex-wrap: wrap; gap: 48px 56px; }
 .columns > :first-child { flex: 999 1 480px; min-width: 0; }

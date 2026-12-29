@@ -17,6 +17,7 @@ export function AuthForm({ mode, next }: { mode: "signup" | "login"; next?: stri
         />
         {next && <input type="hidden" name="next" value={next} />}
       </Form>
+      {joining && <p className="muted">By creating an account, you agree to the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.</p>}
       {!joining && <p className="soft"><Link href="/forgot" className="underline">Forgot your password?</Link></p>}
       <p className="soft">
         {joining ? "Already have an account? " : "New here? "}
