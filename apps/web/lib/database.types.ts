@@ -125,6 +125,12 @@ isOneToOne: false
       foreignKeyName: "likes_meeting_id_fkey"
       columns: ["meeting_id"]
 isOneToOne: false
+      referencedRelation: "latest_ratings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "likes_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
       referencedRelation: "meetings"
       referencedColumns: ["id"]
     },{
@@ -209,6 +215,12 @@ isOneToOne: false
       foreignKeyName: "reports_meeting_id_fkey"
       columns: ["meeting_id"]
 isOneToOne: false
+      referencedRelation: "latest_ratings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
       referencedRelation: "meetings"
       referencedColumns: ["id"]
     },{
@@ -244,7 +256,7 @@ isOneToOne: false
                   ]
                 },"latest_ratings": {
                   Row: {
-                    "animal_id": string,"rating": number,"user_id": string
+                    "animal_id": string,"created_at": string,"id": string,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -305,6 +317,12 @@ isOneToOne: false
       columns: ["animal_id"]
 isOneToOne: false
       referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "latest_ratings"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reports_meeting_id_fkey"

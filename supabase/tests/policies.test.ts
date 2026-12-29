@@ -79,6 +79,9 @@ test("averages use each person's latest rating", async () => {
   // Hana 3, Jo 5 (not 1), Priya 4.
   assert.equal(s.ratings, 3);
   assert.equal(Number(s.average), 4);
+  // The home page lists these, so Jo appears once, with the newest entry.
+  const entries = await as<{ rating: string; met_on: string }>(null, "select rating, met_on::text from latest_ratings where animal_id = $1 and user_id = $2", [miso, JO]);
+  assert.deepEqual(entries.map((e) => [Number(e.rating), e.met_on]), [[5, day()]]);
 });
 
 test("favorites stop at three, and are only yours to change", async () => {

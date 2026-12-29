@@ -111,11 +111,14 @@ async function followedIds(): Promise<string[]> {
   return must(await (await db()).from("follows").select("followed_id").eq("follower_id", viewer)).map((f) => f.followed_id);
 }
 
-/** The home page: what friends have been up to, or everyone for people who are not logged in. */
+/**
+ * The home page: what friends have been up to, or everyone for people who are
+ * not logged in. Only lists each person's latest entry for a pet.
+ */
 export async function getFeed() {
   const [client, viewer, friends] = [await db(), await getUserId(), await followedIds()];
   const latest = () => {
-    const query = client.from("meetings").select(MEETING);
+    const query = client.from("latest_ratings").select(MEETING);
     return (viewer ? query.in("user_id", friends) : query)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(5);
   };
@@ -129,8 +132,8 @@ export async function getFeed() {
   const counted = (rows: (AnimalRow & { people_this_week: number | null })[]) =>
     rows.map((a) => ({ animal: toAnimal(a), count: a.people_this_week ?? 0 }));
   return {
-    recent: await toMeetingCards(must(recent)),
-    reviews: await toMeetingCards(must(reviews)),
+    recent: await toMeetingCards(must(recent) as MeetingRow[]),
+    reviews: await toMeetingCards(must(reviews) as MeetingRow[]),
     popular: counted(must(popular)),
     pets: pets ? counted(must(pets)) : [],
   };
