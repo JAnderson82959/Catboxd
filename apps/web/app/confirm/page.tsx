@@ -32,6 +32,7 @@ export default async function Confirm({ searchParams }: PageProps<"/confirm">) {
           <p className="soft">Open it from the email again, or copy the whole address.</p>
         )}
         {type === "recovery" && <p className="soft"><Link href="/forgot" className="underline">Send a new link</Link></p>}
+        {type === "email" && <p className="soft"><Link href="/confirm/resend" className="underline">Send a new link</Link></p>}
       </main>
     </>
   );

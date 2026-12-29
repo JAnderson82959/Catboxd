@@ -1,9 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, startTransition, use, useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 
 /** What a form's action answers with. "form" is for problems with no one field. */
-export type FormState = { errors: Partial<Record<string, string>>; done?: string };
+export type FormState = {
+  errors: Partial<Record<string, string>>;
+  done?: string;
+  /** Somewhere to go to put the problem right. */
+  fix?: { href: string; label: string };
+};
 
 const Context = createContext<{ id: string; errors: FormState["errors"] }>({ id: "", errors: {} });
 
@@ -38,7 +44,12 @@ export function Form({ action, button, danger, clear, once, children }: {
       className="section"
     >
       <Context value={{ id, errors: state.errors }}>{children}</Context>
-      {state.errors.form && <p className="error" role="alert">{state.errors.form}</p>}
+      {state.errors.form && (
+        <p className="error" role="alert">
+          {state.errors.form}
+          {state.fix && <> <Link href={state.fix.href} className="underline">{state.fix.label}</Link></>}
+        </p>
+      )}
       {state.done && <p className="soft" role="status">{state.done}</p>}
       <div><button className={`button ${danger ? "danger" : ""}`} disabled={pending}>{button}</button></div>
     </form>

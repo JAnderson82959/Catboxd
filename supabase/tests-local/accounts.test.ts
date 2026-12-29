@@ -176,3 +176,18 @@ test("deleting an account removes the login and everything of theirs", async () 
   assert.equal((await visitor.from("profiles").select("id").eq("id", fay.id)).data!.length, 0);
   assert.equal((await visitor.from("animals").select("id").eq("id", theirs)).data!.length, 0);
 });
+
+test("an unconfirmed account cannot log in until a link is used, and can ask for a new one", async () => {
+  const username = `gil_${run}`;
+  const [email, password] = [`${username}@catboxd.test`, `pw-${crypto.randomUUID()}`];
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: false, user_metadata: { username } });
+  assert.ifError(error);
+  const client = connect(status.PUBLISHABLE_KEY);
+  people.push({ id: data.user!.id, client, email, password });
+  assert.equal((await client.auth.signInWithPassword({ email, password })).error?.code, "email_not_confirmed");
+  // Only someone with the password learns that the account is waiting.
+  assert.equal((await client.auth.signInWithPassword({ email, password: "wrong-password" })).error?.code, "invalid_credentials");
+  assert.ifError((await client.auth.resend({ type: "signup", email })).error);
+  assert.ifError((await client.auth.verifyOtp({ type: "email", token_hash: await emailed(email, "email") })).error);
+  assert.ifError((await client.auth.signInWithPassword({ email, password })).error);
+});
