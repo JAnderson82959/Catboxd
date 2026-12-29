@@ -52,6 +52,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             <div><dt className="muted">Pets met</dt><dd>{stats.animals}</dd></div>
             <div><dt className="muted">Reviews</dt><dd>{stats.reviews}</dd></div>
             <div><dt className="muted">{isViewer ? <Link href="/followers">Followers</Link> : "Followers"}</dt><dd>{stats.followers}</dd></div>
+            <div><dt className="muted">{isViewer ? <Link href="/following">Following</Link> : "Following"}</dt><dd>{stats.following}</dd></div>
           </dl>
         </div>
         <div className="columns">

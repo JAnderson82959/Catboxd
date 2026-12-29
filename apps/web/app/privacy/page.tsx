@@ -13,9 +13,9 @@ export default function Privacy() {
         <h1 className="title">Privacy</h1>
         <p className="muted">Last updated 28 December 2026</p>
         <h2>What anyone can see</h2>
-        <p>Your username, name, bio, pets, photos, ratings, reviews, tags, diary, favorites, likes and number of followers are public. People do not need an account to see them, and search engines may list them.</p>
+        <p>Your username, name, bio, pets, photos, ratings, reviews, tags, diary, favorites, likes, and how many people you follow and are followed by are public. People do not need an account to see them, and search engines may list them.</p>
         <h2>What stays private</h2>
-        <p>Your email address, your password, who follows you, who you have blocked, and reports you send. People you follow can see that you follow them. Passwords are stored in a form we cannot read.</p>
+        <p>Your email address, your password, who you follow, who follows you, who you have blocked, and reports you send. People you follow can see that you follow them. Passwords are stored in a form we cannot read.</p>
         <h2>What we collect</h2>
         <p>What you type in or upload. When you add a photo through the site, details hidden in the file, such as where it was taken, are removed before it is sent.</p>
         <p>The companies that run the site for us also record technical details when you visit, such as your IP address and browser.</p>

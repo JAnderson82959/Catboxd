@@ -168,6 +168,15 @@ export async function getFollowers(): Promise<PersonToFollow[]> {
   return rows.map(({ person: p }) => ({ person: toPerson(p), following: friends.has(p.id), isViewer: false }));
 }
 
+/** Who the viewer follows, newest first. Nobody can see this about anyone else. */
+export async function getFollowing(): Promise<PersonToFollow[]> {
+  const [client, viewer] = [await db(), await getUserId()];
+  if (!viewer) return [];
+  const rows = must(await client.from("follows").select(`person:profiles!follows_followed_id_fkey!inner(${PERSON})` as const)
+    .eq("follower_id", viewer).order("created_at", { ascending: false }).limit(500));
+  return rows.map(({ person: p }) => ({ person: toPerson(p), following: true, isViewer: false }));
+}
+
 /** Pets that anyone has given this tag. */
 export async function listTagged(tag: string | undefined): Promise<AnimalCard[]> {
   if (!tag) return [];
@@ -371,7 +380,7 @@ export const getProfile = cache(async (username: string) => {
   if (!row) return null;
   const person = toPerson(row);
   const isViewer = person.id === viewer;
-  const [meetings, pets, favorites, follow, mine, followers] = await Promise.all([
+  const [meetings, pets, favorites, follow, mine, followers, followed] = await Promise.all([
     client.from("meetings").select(MEETING).eq("user_id", person.id)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }),
     client.from("animals").select(ANIMAL).eq("owner_id", person.id).order("name"),
@@ -379,6 +388,7 @@ export const getProfile = cache(async (username: string) => {
     viewer ? client.from("follows").select("followed_id").eq("follower_id", viewer).eq("followed_id", person.id) : null,
     viewer && !isViewer ? client.from("latest_ratings").select("animal_id, rating").eq("user_id", viewer) : null,
     client.rpc("follower_count", { person: person.id }),
+    client.rpc("following_count", { person: person.id }),
   ]);
   const diary = await toMeetingCards(must(meetings));
   // One entry per animal, using the latest meeting with each.
@@ -395,6 +405,7 @@ export const getProfile = cache(async (username: string) => {
       animals: met.length,
       reviews: diary.filter((m) => m.isReview).length,
       followers: must(followers),
+      following: must(followed),
     },
     favorites: must(favorites).map((f) => toAnimal(f.animal)),
     diary,

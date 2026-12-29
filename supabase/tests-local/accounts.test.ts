@@ -190,6 +190,7 @@ test("followers and tags can be read the way the website reads them", async () =
   assert.equal((await ann.client.from("follows").select("follower_id").eq("followed_id", cat.id)).data!.length, 0);
   assert.ok((await visitor.from("follows").select("follower_id")).error);
   assert.equal((await visitor.rpc("follower_count", { person: cat.id })).data, 1);
+  assert.equal((await visitor.rpc("following_count", { person: cat.id })).data, 0);
   const tag = `it's {"odd"} \\ ${run}`;
   assert.ifError((await ben.client.from("meetings").insert({ user_id: ben.id, animal_id: pet, met_on: day(), rating: 3, tags: [tag] })).error);
   const found = await visitor.from("meetings").select("animal_id").contains("tags", `{${JSON.stringify(tag)}}`);

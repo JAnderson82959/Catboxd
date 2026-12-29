@@ -55,6 +55,12 @@
 .stats a::after { content: ""; position: absolute; inset: 0; }
 .stats div { position: relative; display: flex; flex-direction: column-reverse; padding-inline: 20px; border-left: 1px solid var(--line); }
 .stats dd { font: 600 2rem/1.1 var(--serif); }
+@media (max-width: 480px) {
+  .stats div { flex: 1 1 auto; padding-inline: 6px; }
+  .stats div:first-child { border-left: 0; }
+  .stats dt { white-space: nowrap; }
+}
+@media (max-width: 360px) { .stats div { padding-inline: 3px; } }
 .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(130px, 21%), 1fr)); gap: 14px; }
 .month { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .month h3 { width: 92px; padding-top: 16px; color: var(--text-muted); font-size: 1.125rem; font-weight: 600; }

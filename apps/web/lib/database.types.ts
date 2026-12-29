@@ -498,6 +498,9 @@ isOneToOne: false
 "follower_count":
 { Args: { "person": string }; Returns: number
                            },
+"following_count":
+{ Args: { "person": string }; Returns: number
+                           },
 "is_blocked":
 { Args: { "other": string }; Returns: boolean
                            },

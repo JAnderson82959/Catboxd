@@ -359,7 +359,7 @@ test("you are told who follows you, until they stop", async () => {
   const seen = async (who: string) => (await as(who, "select * from follows")).length;
   assert.deepEqual([await seen(HANA), await seen(PRIYA), await seen(JO)], [1, 1, 0]);
   await denied(as(null, "select * from follows"));
-  for (const who of [JO, null]) assert.deepEqual(await as(who, "select follower_count($1) as n", [HANA]), [{ n: 1 }]);
+  for (const who of [JO, null]) assert.deepEqual(await as(who, "select follower_count($1) as n, following_count($2) as m, following_count($1) as none", [HANA, PRIYA]), [{ n: 1, m: 1, none: 0 }]);
   await as(HANA, "select mark_notifications_seen(now())");
   assert.deepEqual(await list(HANA), [{ follower_id: PRIYA, is_new: false }]);
   await as(PRIYA, "delete from follows");
