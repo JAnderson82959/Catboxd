@@ -5,7 +5,7 @@ import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFavorite } from "@/lib/actions";
-import { getAnimal } from "@/lib/data";
+import { getAnimal, type FriendRating } from "@/lib/data";
 import { plural, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
 
@@ -14,10 +14,22 @@ export async function generateMetadata({ params }: PageProps<"/animals/[slug]">)
   return found ? { title: found.animal.name, description: found.animal.about } : {};
 }
 
+const FRIENDS_SHOWN = 8;
+const FriendRatings = ({ list }: { list: FriendRating[] }) => (
+  <ul className={styles.friends}>
+    {list.map(({ person, rating }) => (
+      <li key={person.id}>
+        <Link href={`/u/${person.username}`}><Avatar person={person} /><span>{person.name}</span></Link>
+        <Stars value={rating} />
+      </li>
+    ))}
+  </ul>
+);
+
 export default async function AnimalPage({ params }: PageProps<"/animals/[slug]">) {
   const found = await getAnimal((await params).slug);
   if (!found) notFound();
-  const { animal, isOwner, reviews, histogram, favorite, favoritesFull, signedIn, viewerId } = found;
+  const { animal, isOwner, reviews, histogram, friends, favorite, favoritesFull, signedIn, viewerId } = found;
   const photo = animal.photo?.endsWith(".svg") ? null : animal.photo;
   const backdrop = animal.backdrop ?? photo;
   return (
@@ -86,6 +98,18 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
               </div>
             )}
           </section>
+          {friends.length > 0 && (
+            <section className="section" style={{ gap: 8 }}>
+              <Heading>Ratings from friends</Heading>
+              <FriendRatings list={friends.slice(0, FRIENDS_SHOWN)} />
+              {friends.length > FRIENDS_SHOWN && (
+                <details>
+                  <summary className={`muted ${styles.edit}`}>{friends.length - FRIENDS_SHOWN} more</summary>
+                  <FriendRatings list={friends.slice(FRIENDS_SHOWN)} />
+                </details>
+              )}
+            </section>
+          )}
         </aside>
         {signedIn && !isOwner && <p className={styles.animalReport}><Link href={`/report?kind=pet&id=${animal.id}`} className={`muted ${styles.edit}`}>Report this page</Link></p>}
       </main>

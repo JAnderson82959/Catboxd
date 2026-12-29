@@ -184,16 +184,32 @@ export async function listPetsToLog(q: string): Promise<{ friends: AnimalCard[];
   return { friends: theirs, others };
 }
 
+export interface FriendRating {
+  person: Person;
+  rating: number;
+}
+/** The latest rating of a pet from each person the viewer follows, newest first. */
+async function friendRatings(animalId: string): Promise<FriendRating[]> {
+  const friends = await followedIds();
+  if (!friends.length) return [];
+  const rows = must(await (await db()).from("latest_ratings")
+    .select(`rating, person:profiles!meetings_user_id_fkey!inner(${PERSON})` as const)
+    .eq("animal_id", animalId).in("user_id", friends)
+    .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(100));
+  return rows.map((r) => ({ person: toPerson(r.person), rating: r.rating! }));
+}
+
 export const getAnimal = cache(async (slug: string) => {
   const [client, viewer] = [await db(), await getUserId()];
   const row = must(await client.from("animal_cards").select(CARD).eq("slug", slug).limit(1))[0];
   if (!row) return null;
   const animal = toCard(row);
-  const [reviews, counts, favorites] = await Promise.all([
+  const [reviews, counts, favorites, friends] = await Promise.all([
     client.from("meetings").select(MEETING).eq("animal_id", animal.id).neq("review", "")
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(50),
     client.from("rating_counts").select("rating, people").eq("animal_id", animal.id),
     viewer ? client.from("favorites").select("animal_id").eq("user_id", viewer) : null,
+    friendRatings(animal.id),
   ]);
   const buckets = new Array<number>(10).fill(0);
   for (const c of must(counts)) buckets[c.rating! * 2 - 1] = c.people!;
@@ -205,6 +221,7 @@ export const getAnimal = cache(async (slug: string) => {
     isOwner: animal.ownerId === viewer,
     reviews: await toMeetingCards(must(reviews)),
     histogram: buckets,
+    friends,
     favorite: mine.some((f) => f.animal_id === animal.id),
     favoritesFull: mine.length >= MAX_FAVORITES,
   };
