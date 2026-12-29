@@ -1,6 +1,6 @@
 "use server";
 
-import { isEmail, parseSignUp, passwordProblem, safePath } from "@catboxd/shared";
+import { isEmail, parseSignUp, passwordProblem, safePath, USERNAME_TAKEN } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/form";
@@ -17,7 +17,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const { username, email, password } = parsed.value;
   const client = await db();
   const { data: taken } = await client.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (taken) return { errors: { username: "That username is taken." } };
+  if (taken) return { errors: { username: USERNAME_TAKEN } };
   const { data, error } = await client.auth.signUp({ email, password, options: { data: { username } } });
   if (error?.code === "user_already_exists") return { errors: { email: "That email already has an account. Log in instead." } };
   if (error?.code === "weak_password") return { errors: { password: "That password is too easy to guess." } };

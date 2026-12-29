@@ -26,6 +26,7 @@ export function slugify(name: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, LIMITS.name)
     .replace(/^-+|-+$/g, "");
   return slug || "animal";
 }
@@ -57,6 +58,13 @@ export function parseAnimal(raw: Raw): Result<AnimalInput, keyof AnimalInput> {
 
 const USERNAME = /^[a-z0-9_]{3,24}$/;
 const BAD_USERNAME = "Use 3 to 24 letters, numbers or underscores.";
+export const USERNAME_TAKEN = "That username is taken.";
+const RESERVED = ["admin", "administrator", "contact", "help", "mod", "moderator", "official", "privacy", "root", "security", "staff", "support", "system", "team", "terms"];
+/** Names that could pass for the people who run the site. The database has the same rule. */
+export function isReservedUsername(username: string): boolean {
+  const plain = username.replaceAll("_", "");
+  return RESERVED.includes(plain) || plain.startsWith("catboxd");
+}
 export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
 /** What is wrong with a new password, or null if it will do. */
@@ -79,6 +87,7 @@ export function parseSignUp(raw: Raw): Result<SignUpInput, keyof SignUpInput> {
   const password = raw.password ?? "";
   const problem = passwordProblem(password);
   if (!USERNAME.test(username)) errors.username = BAD_USERNAME;
+  else if (isReservedUsername(username)) errors.username = USERNAME_TAKEN;
   if (!isEmail(email)) errors.email = "Enter your email address.";
   if (problem) errors.password = problem;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -99,6 +108,7 @@ export function parseProfile(raw: Raw): Result<ProfileInput, keyof ProfileInput>
   if (!name) errors.name = "Enter a name.";
   else if (name.length > LIMITS.displayName) errors.name = tooLong(LIMITS.displayName);
   if (!USERNAME.test(username)) errors.username = BAD_USERNAME;
+  else if (isReservedUsername(username)) errors.username = USERNAME_TAKEN;
   if (bio.length > LIMITS.bio) errors.bio = tooLong(LIMITS.bio);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { name, username, bio } };

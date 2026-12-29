@@ -4,6 +4,7 @@ import { parseReport } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/form";
+import { LIMIT_REACHED } from "./limits";
 import { getReportTarget, type ReportKind } from "./data";
 import { db, getUserId } from "./supabase";
 
@@ -44,6 +45,7 @@ export async function sendReport(kind: ReportKind, id: string, _: FormState, for
     animal_id: kind === "pet" ? target.id : null,
     meeting_id: kind === "review" ? target.id : null,
   });
+  if (error?.code === LIMIT_REACHED) return { errors: { form: error.message } };
   if (error && error.code !== DUPLICATE) return { errors: { form: "Your report could not be sent. Try again in a moment." } };
   const sent = error ? "You have already reported this." : "Report sent.";
   if (form.get("block") !== "on") return { errors: {}, done: sent };

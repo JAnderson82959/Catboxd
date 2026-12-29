@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -17,6 +17,7 @@ test("histogram and rounding", () => {
 test("slugs survive accents and symbols", () => {
   assert.equal(slugify("  Señor Whiskers! "), "senor-whiskers");
   assert.equal(slugify("猫"), "animal");
+  assert.ok(slugify("㎯".repeat(40)).length <= 40, "stays short even when letters expand");
 });
 
 test("a pet needs a name, and nothing too long", () => {
@@ -38,6 +39,15 @@ test("sign-up needs a tidy username, an email and a decent password", () => {
   const bad = parseSignUp({ username: "a b", email: "jo", password: "short" });
   assert.ok(!bad.ok && bad.errors.username && bad.errors.email && bad.errors.password);
   assert.ok(!parseSignUp({ username: "jo_r", email: "jo@example.com", password: "é".repeat(40) }).ok);
+});
+
+test("nobody can take a name that looks official", () => {
+  for (const bad of ["admin", "_support_", "catboxd", "catboxd_help"]) {
+    assert.ok(isReservedUsername(bad));
+    assert.ok(!parseSignUp({ username: bad, email: "jo@example.com", password: "long enough" }).ok);
+    assert.ok(!parseProfile({ name: "Jo", username: bad }).ok);
+  }
+  for (const ok of ["jo_r", "adminton", "helper", "cat_box"]) assert.ok(!isReservedUsername(ok));
 });
 
 test("logging in never sends anyone to another site", () => {

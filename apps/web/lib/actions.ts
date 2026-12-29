@@ -3,6 +3,7 @@
 import { entryDate, MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { LIMIT_REACHED, TODAYS_LIMIT } from "./limits";
 import { db, getUserId } from "./supabase";
 
 // Anyone can call a server action directly, so each one checks its input and
@@ -13,6 +14,8 @@ export type MeetingFormState = { errors: Errors<keyof MeetingInput | "photo" | "
 
 const FAILED = "That did not save. Try again in a moment.";
 const DUPLICATE = "23505"; // Postgres: this already exists
+/** What to tell someone when a save failed, or null if it worked. */
+const problem = (error: { code: string; message: string } | null) => (!error ? null : error.code === LIMIT_REACHED ? error.message : FAILED);
 
 const text = (form: FormData, key: string) => {
   const v = form.get(key);
@@ -46,19 +49,23 @@ function readPhoto(form: FormData): { photo: Buffer | null; remove?: boolean; er
 /**
  * Uploads the photo, saves the row, and removes the photo if the row fails.
  * Once a photo has been replaced or removed, its old file is deleted.
+ * Returns what went wrong, or null.
  */
 async function saveWithPhoto(
   { photo, remove }: { photo: Buffer | null; remove?: boolean },
-  save: (change: { photo_path?: string | null }) => Promise<boolean>,
+  save: (change: { photo_path?: string | null }) => Promise<string | null>,
   old?: unknown,
-): Promise<boolean> {
+): Promise<string | null> {
   const { viewer, client } = await signedIn();
   const path = photo && `${viewer}/${crypto.randomUUID()}.jpg`;
-  if (path && (await client.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", cacheControl: "31536000" })).error) return false;
-  const saved = await save(path ? { photo_path: path } : remove ? { photo_path: null } : {});
-  if (!saved) await deletePhoto(path);
+  if (path && (await client.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", cacheControl: "31536000" })).error) {
+    const { data: allowed } = await client.rpc("can_upload_photo");
+    return allowed === false ? TODAYS_LIMIT : FAILED;
+  }
+  const failed = await save(path ? { photo_path: path } : remove ? { photo_path: null } : {});
+  if (failed) await deletePhoto(path);
   else if (path || remove) await deletePhoto(old);
-  return saved;
+  return failed;
 }
 
 /** Sample drawings are not uploads, so they are left alone. */
@@ -85,19 +92,18 @@ export async function addAnimal(_: AnimalFormState, form: FormData): Promise<Ani
   if (errors) return { errors };
   const base = slugify(fields.name);
   let slug = base;
-  const saved = await saveWithPhoto(photo, async (change) => {
+  const failed = await saveWithPhoto(photo, async (change) => {
     for (let n = 1; n <= 5; n++) {
       // "new" is a page of its own at /animals/new. Common names get a random ending.
       if (n > 1 || base === "new") slug = `${base}-${n < 4 ? Math.max(n, 2) : crypto.randomUUID().slice(0, 8)}`;
       const { error } = await client.from("animals").insert({
         ...fields, ...change, slug, owner_id: viewer,
       });
-      if (!error) return true;
-      if (error.code !== DUPLICATE) return false;
+      if (error?.code !== DUPLICATE) return problem(error);
     }
-    return false;
+    return FAILED;
   });
-  if (!saved) return { errors: { form: FAILED } };
+  if (failed) return { errors: { form: failed } };
   revalidatePath("/", "layout");
   redirect(`/animals/${slug}`);
 }
@@ -110,11 +116,11 @@ export async function updateAnimal(id: string, _: AnimalFormState, form: FormDat
   if (!animal) return { errors: { form: "This pet is no longer here." } };
   const { fields, photo, errors } = readAnimal(form);
   if (errors) return { errors };
-  const saved = await saveWithPhoto(photo, async (change) => {
+  const failed = await saveWithPhoto(photo, async (change) => {
     const { data, error } = await client.from("animals").update({ ...fields, ...change }).match(mine).select("id");
-    return !error && data.length > 0;
+    return problem(error) ?? (data?.length ? null : FAILED);
   }, animal.photo_path);
-  if (!saved) return { errors: { form: FAILED } };
+  if (failed) return { errors: { form: failed } };
   revalidatePath("/", "layout");
   redirect(`/animals/${animal.slug}`);
 }
@@ -135,11 +141,11 @@ export async function logMeeting(animalId: string, _: MeetingFormState, form: Fo
   const { fields, photo, errors } = readMeeting(form);
   if (errors) return { errors };
   const met_on = entryDate(text(form, "today"));
-  const saved = await saveWithPhoto(photo, async (change) => {
+  const failed = await saveWithPhoto(photo, async (change) => {
     const { error } = await client.from("meetings").insert({ user_id: viewer, animal_id: animal.id, met_on, ...fields, ...change });
-    return !error;
+    return problem(error);
   });
-  if (!saved) return { errors: { form: FAILED } };
+  if (failed) return { errors: { form: failed } };
   revalidatePath("/", "layout");
   redirect(`/animals/${animal.slug}`);
 }
@@ -151,11 +157,11 @@ export async function updateMeeting(id: string, _: MeetingFormState, form: FormD
   if (!meeting) return { errors: { form: "This entry is no longer here." } };
   const { fields, photo, errors } = readMeeting(form);
   if (errors) return { errors };
-  const saved = await saveWithPhoto(photo, async (change) => {
+  const failed = await saveWithPhoto(photo, async (change) => {
     const { data, error } = await client.from("meetings").update({ ...fields, ...change }).match(mine).select("id");
-    return !error && data.length > 0;
+    return problem(error) ?? (data?.length ? null : FAILED);
   }, meeting.photo_path);
-  if (!saved) return { errors: { form: FAILED } };
+  if (failed) return { errors: { form: failed } };
   revalidatePath("/", "layout");
   redirect(`/animals/${meeting.animal.slug}`);
 }

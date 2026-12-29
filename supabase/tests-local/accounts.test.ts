@@ -121,6 +121,16 @@ test("photos go in your own folder, and only as photos", async () => {
   assert.equal((await admin.storage.from("photos").list(ben.id)).data!.length, 0);
 });
 
+test("nobody can add too much, even all at once", async () => {
+  const hal = await join("hal");
+  const log = () => hal.client.from("meetings").insert({ user_id: hal.id, animal_id: pet, met_on: day(), rating: 1 });
+  const results = await Promise.all(Array.from({ length: 12 }, log));
+  assert.equal(results.filter((r) => !r.error).length, 5);
+  assert.deepEqual([...new Set(results.flatMap((r) => r.error?.code ?? []))], ["PT429"]);
+  assert.equal((await hal.client.rpc("can_upload_photo")).data, true);
+  assert.ifError((await admin.auth.admin.deleteUser(hal.id)).error);
+});
+
 test("blocking hides people from each other", async () => {
   assert.ifError((await ann.client.from("blocks").insert({ blocker_id: ann.id, blocked_id: cat.id })).error);
   assert.equal((await cat.client.from("animal_cards").select("id").eq("id", pet)).data!.length, 0);
@@ -171,6 +181,11 @@ test("deleting an account removes the login and everything of theirs", async () 
   const fay = await join("fay");
   const theirs = await add(fay, "tgone");
   assert.ok((await visitor.rpc("delete_account")).error);
+  // A session from an emailed link did not begin with the password.
+  const linked = connect(status.PUBLISHABLE_KEY);
+  assert.ifError((await linked.auth.resetPasswordForEmail(fay.email)).error);
+  assert.ifError((await linked.auth.verifyOtp({ type: "recovery", token_hash: await emailed(fay.email, "recovery") })).error);
+  assert.ok((await linked.rpc("delete_account")).error);
   assert.ifError((await fay.client.rpc("delete_account")).error);
   assert.ok((await connect(status.PUBLISHABLE_KEY).auth.signInWithPassword({ email: fay.email, password: fay.password })).error);
   assert.equal((await visitor.from("profiles").select("id").eq("id", fay.id)).data!.length, 0);

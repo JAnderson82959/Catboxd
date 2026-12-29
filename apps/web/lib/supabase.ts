@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
+import { cookieOptions } from "./cookies";
 import type { Database } from "./database.types";
 
 export const settings = () => {
@@ -16,6 +17,7 @@ export const db = cache(async () => {
   const { url, key } = settings();
   const jar = await cookies();
   return createServerClient<Database>(url, key, {
+    cookieOptions,
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (all) => {

@@ -189,14 +189,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "animal_id": string | null,"created_at": string,"email_request": number | null,"emailed_at": string | null,"id": string,"meeting_id": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null
+                    "about": string | null,"animal_id": string | null,"created_at": string,"email_request": number | null,"emailed_at": string | null,"id": string,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null,"review": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null
+                    "about"?: string | null,"animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null,"review"?: string | null
                   }
                   Update: {
-                    "animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"meeting_id"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null
+                    "about"?: string | null,"animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null,"review"?: string | null
                   }
                   Relationships: [
                     {
@@ -302,7 +302,7 @@ isOneToOne: false
                   ]
                 },"report_queue": {
                   Row: {
-                    "about": string | null,"animal_id": string | null,"created_at": string,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"report_id": string,"reported_by": string | null,"review": string | null
+                    "about": string | null,"animal_id": string | null,"created_at": string,"deleted": boolean | null,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"report_id": string,"reported_by": string | null,"review": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -341,7 +341,13 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "delete_account":
+            "can_upload_photo":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"delete_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"delete_old_reports":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "is_blocked":

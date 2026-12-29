@@ -282,8 +282,13 @@
       //   "sender_name": "Admin"
       // },
 
-      // The links go to /confirm on the website. A hosted project needs the same three templates.
+      // The links go to /confirm on the website. A hosted project needs the same four templates.
       "template": {
+        // Not used by the website, but anyone can ask Supabase to send it, so it has no link.
+        "magic_link": {
+          "subject": "Signing in to Catboxd",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
         "recovery": {
           "subject": "Choose a new Catboxd password",
           "content_path": "./supabase/templates/recovery.html"

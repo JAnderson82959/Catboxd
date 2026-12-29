@@ -25,6 +25,7 @@ export default function Privacy() {
         <p>We only use cookies to log you in and keep you logged in.</p>
         <h2>Deleting your information</h2>
         <p>You can edit or delete your pets and diary entries at any time. You can delete your whole account in <Link href="/settings" className="underline">settings</Link>, which removes your profile, pets, photos, ratings and reviews, along with other people’s reviews of your pets. Reports you sent are kept without your name.</p>
+        <p>If something you posted is reported, we keep a copy of the text with the report for up to 90 days, even if you delete it.</p>
         <p>If you cannot log in, or want a copy of your information, email <a href={`mailto:${CONTACT}`} className="underline">{CONTACT}</a>.</p>
         <h2>Changes</h2>
         <p>If this page changes, we will update the date at the top.</p>

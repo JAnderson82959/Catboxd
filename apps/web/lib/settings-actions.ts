@@ -1,10 +1,11 @@
 "use server";
 
-import { isEmail, parseProfile, passwordProblem } from "@catboxd/shared";
+import { isEmail, parseProfile, passwordProblem, USERNAME_TAKEN } from "@catboxd/shared";
 import { createClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/form";
+import type { Database } from "./database.types";
 import { db, settings } from "./supabase";
 
 const FAILED: FormState = { errors: { form: "That did not work. Try again in a moment." } };
@@ -22,14 +23,19 @@ async function account() {
   return { client, id: data.user.id, email: data.user.email };
 }
 
-/** Tries the password in a separate session, which is ended straight away. */
-async function passwordError(email: string, password: string): Promise<string | null> {
-  if (!password) return "Enter your current password.";
+/** Tries the password in a separate session, which the caller must end. */
+async function logInAgain(email: string, password: string) {
+  if (!password) return { wrong: "Enter your current password." };
   const { url, key } = settings();
-  const { auth } = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { error } = await auth.signInWithPassword({ email, password });
-  if (!error) await auth.signOut({ scope: "local" });
-  return !error ? null : error.code === "invalid_credentials" ? "That is not your current password." : "Your password could not be checked. Try again in a moment.";
+  const fresh = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await fresh.auth.signInWithPassword({ email, password });
+  if (!error) return { fresh };
+  return { wrong: error.code === "invalid_credentials" ? "That is not your current password." : "Your password could not be checked. Try again in a moment." };
+}
+async function passwordError(email: string, password: string): Promise<string | null> {
+  const { fresh, wrong } = await logInAgain(email, password);
+  await fresh?.auth.signOut({ scope: "local" });
+  return wrong ?? null;
 }
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
@@ -38,7 +44,7 @@ export async function saveProfile(_: FormState, form: FormData): Promise<FormSta
   if (!parsed.ok) return { errors: parsed.errors };
   const { name, username, bio } = parsed.value;
   const { data, error } = await client.from("profiles").update({ display_name: name, username, bio }).eq("id", id).select("id");
-  if (error?.code === "23505") return { errors: { username: "That username is taken." } };
+  if (error?.code === "23505") return { errors: { username: USERNAME_TAKEN } };
   if (error || !data.length) return FAILED;
   revalidatePath("/", "layout");
   return { errors: {}, done: "Profile saved." };
@@ -90,8 +96,8 @@ export async function logOutEverywhere() {
 
 export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
   const { client, id, email } = await account();
-  const wrong = await passwordError(email, text(form, "password"));
-  if (wrong) return { errors: { password: wrong } };
+  const { fresh, wrong } = await logInAgain(email, text(form, "password"));
+  if (!fresh) return { errors: { password: wrong } };
   // Photos go first. Once the account is gone nobody could come back for them.
   const bucket = client.storage.from("photos");
   for (;;) {
@@ -101,7 +107,8 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
     const removed = await bucket.remove(data.map((f) => `${id}/${f.name}`));
     if (removed.error || !removed.data.length) return FAILED;
   }
-  const { error } = await client.rpc("delete_account");
+  // The database only accepts this from a session that has just begun with the password.
+  const { error } = await fresh.rpc("delete_account");
   if (error) return FAILED;
   await client.auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");

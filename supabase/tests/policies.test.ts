@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { isReservedUsername } from "../../packages/shared/index.ts";
 
 const db = new PGlite();
 const JO = "00000000-0000-0000-0000-000000000001";
@@ -28,8 +29,10 @@ const SUPABASE = `
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select jsonb_build_object('amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', extract(epoch from now())::bigint - coalesce(nullif(current_setting('test.login_age', true), ''), '0')::int))) $$;
     create table storage.buckets (id text, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects (bucket_id text, name text);
+    create table storage.objects (bucket_id text, name text, created_at timestamptz default now());
     alter table storage.objects enable row level security;
     create function storage.foldername(name text) returns text[] language sql immutable as
       $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
@@ -153,8 +156,8 @@ test("reports cannot be read back, and photos go in your own folder", async () =
   await assert.rejects(as(JO, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Again')", [JO, PRIYA]), /unique/);
   const { rows } = await db.query("select kind, about, reported_by, reason from report_queue");
   assert.deepEqual(rows, [{ kind: "person", about: "priya", reported_by: "jo_r", reason: "Rude" }]);
-  await as(JO, "insert into storage.objects values ('photos', $1)", [`${JO}/a.jpg`]);
-  await denied(as(JO, "insert into storage.objects values ('photos', $1)", [`${PRIYA}/a.jpg`]));
+  await as(JO, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [`${JO}/a.jpg`]);
+  await denied(as(JO, "insert into storage.objects (bucket_id, name) values ('photos', $1)", [`${PRIYA}/a.jpg`]));
 });
 
 test("usernames can change, but only your own and never to a taken one", async () => {
@@ -176,6 +179,28 @@ test("animals with no owner go to whoever added them, with their reviews", async
     insert into meetings (user_id, animal_id, met_on, rating) select '${JO}', id, '2026-01-01', 4 from animals;`);
   await old.exec(await readFile(new URL(files[2], migrations), "utf8"));
   assert.deepEqual((await old.query("select slug, owner_id, ratings from animal_cards")).rows, [{ slug: "kept", owner_id: JO, ratings: 1 }]);
+});
+
+test("reports made before copies were kept get one", async () => {
+  const old = new PGlite();
+  const files = (await readdir(migrations)).sort();
+  const upTo = files.findIndex((f) => f.startsWith("0008"));
+  await old.exec(SUPABASE);
+  for (const file of files.slice(0, upTo)) await old.exec(await readFile(new URL(file, migrations), "utf8"));
+  await old.query("insert into auth.users values ($1, $2)", [JO, "{\"username\": \"jo_r\"}"]);
+  await old.exec(`
+    insert into animals (slug, name, owner_id) values ('kit', 'Kit', '${JO}');
+    insert into meetings (user_id, animal_id, met_on, rating, review) select '${JO}', id, current_date, 4, 'Hm' from animals;
+    insert into reports (reporter_id, profile_id, reason) values ('${JO}', '${JO}', 'a');
+    insert into reports (reporter_id, animal_id, reason) select '${JO}', id, 'b' from animals;
+    insert into reports (reporter_id, meeting_id, reason) select '${JO}', id, 'c' from meetings;`);
+  await old.exec(await readFile(new URL(files[upTo], migrations), "utf8"));
+  await old.exec("delete from auth.users");
+  assert.deepEqual((await old.query("select kind, about, pet, review, deleted from report_queue order by reason")).rows, [
+    { kind: "person", about: "jo_r", pet: null, review: null, deleted: true },
+    { kind: "pet", about: "jo_r", pet: "Kit", review: null, deleted: true },
+    { kind: "review", about: "jo_r", pet: "Kit", review: "Hm", deleted: true },
+  ]);
 });
 
 test("new reports are emailed once, without private details, and again if sending failed", async () => {
@@ -217,9 +242,65 @@ test("new reports are emailed once, without private details, and again if sendin
   await denied(as(JO, "insert into reports (reporter_id, profile_id, reason, emailed_at) values ($1, $2, 'Hidden', now())", [JO, HANA]));
 });
 
+test("a report outlives what it is about, for 90 days", async () => {
+  await db.exec("delete from reports");
+  const [{ id: pet }] = await as<{ id: string }>(PRIYA, "insert into animals (slug, name, owner_id) values ('rude', 'Rude Name', $1) returning id", [PRIYA]);
+  const [{ id: review }] = await as<{ id: string }>(PRIYA, "insert into meetings (user_id, animal_id, met_on, rating, review) values ($1, $2, $3, 1, 'Nasty') returning id", [PRIYA, pet, day()]);
+  await as(HANA, "insert into reports (reporter_id, animal_id, reason) values ($1, $2, 'A')", [HANA, pet]);
+  await as(HANA, "insert into reports (reporter_id, meeting_id, reason) values ($1, $2, 'B')", [HANA, review]);
+  await as(PRIYA, "update meetings set review = 'Lovely' where id = $1", [review]);
+  await as(PRIYA, "delete from animals where id = $1", [pet]);
+  assert.deepEqual((await db.query("select kind, about, pet, review, deleted from report_queue order by reason")).rows, [
+    { kind: "pet", about: "priya_2", pet: "Rude Name", review: null, deleted: true },
+    { kind: "review", about: "priya_2", pet: "Rude Name", review: "Nasty", deleted: true },
+  ]);
+  await db.exec("delete from net.sent; select send_report_email()");
+  const { rows: [{ body }] } = await db.query<{ body: { text: string } }>("select body from net.sent");
+  assert.match(body.text, /^- Pet: Rude Name, owned by priya_2 \(deleted\)\n- Review by priya_2 of Rude Name \(deleted\)\n/);
+  await assert.rejects(as(HANA, "insert into reports (reporter_id, reason) values ($1, 'About nothing')", [HANA]), /one thing/);
+  await denied(as(HANA, "insert into reports (reporter_id, profile_id, reason, about) values ($1, $2, 'Framed', 'jo_r')", [HANA, PRIYA]));
+  await denied(as(HANA, "select delete_old_reports()"));
+  await db.exec("update reports set created_at = now() - interval '91 days' where reason = 'A'; select delete_old_reports()");
+  assert.deepEqual((await db.query("select reason from reports")).rows, [{ reason: "B" }]);
+});
+
+test("nobody can flood the site", async () => {
+  const pets = "insert into animals (slug, name, owner_id) select $2 || n, 'Many', $1 from generate_series(1, $3::int) n";
+  await assert.rejects(as(PRIYA, pets, [PRIYA, "many", 51]), /up to 50 pets/);
+  await as(PRIYA, pets, [PRIYA, "many", 50]);
+  await assert.rejects(as(PRIYA, pets, [PRIYA, "more", 1]), /up to 50 pets/);
+  const many = "insert into meetings (user_id, animal_id, met_on, rating) select $1, id, $2, 3 from animals where name = 'Many' order by slug limit $3";
+  await as(HANA, many, [HANA, day(), 40]);
+  await assert.rejects(as(HANA, many, [HANA, day(), 20]), /limit for today/);
+  await db.exec("update meetings set created_at = now() - interval '2 days'");
+  const [{ id: one }] = await as<{ id: string }>(null, "select id from animals where slug = 'many1'");
+  for (let n = 0; n < 5; n++) await as(HANA, log, [HANA, one, day(), 2]);
+  await assert.rejects(as(HANA, log, [HANA, one, day(), 2]), /limit for today/);
+  const report = "insert into reports (reporter_id, animal_id, reason) select $1, id, 'x' from animals where name = 'Many' limit $2";
+  await assert.rejects(as(HANA, report, [HANA, 21]), /limit for today/);
+  const photos = "insert into storage.objects (bucket_id, name) values ('photos', $1)";
+  for (let n = 0; n < 60; n++) await as(HANA, photos, [`${HANA}/${n}.jpg`]);
+  await denied(as(HANA, photos, [`${HANA}/60.jpg`]));
+  await as(PRIYA, photos, [`${PRIYA}/0.jpg`]);
+  await db.exec("delete from animals where name = 'Many'");
+});
+
+test("page addresses are short, and official names are kept back", async () => {
+  await assert.rejects(as(JO, "insert into animals (slug, name, owner_id) values ($1, 'Long', $2)", ["a".repeat(61), JO]), /check constraint/);
+  for (const name of ["admin", "administrator", "contact", "help", "mod", "moderator", "official", "privacy", "root", "security", "staff", "support", "system", "team", "terms", "_admin_", "catboxd_x", "helper", "teammate"]) {
+    const change = as(JO, "update profiles set username = $1 where id = $2", [name, JO]);
+    // The website and the database must agree.
+    if (isReservedUsername(name)) await assert.rejects(change, /username_not_reserved/);
+    else await change;
+  }
+});
+
 // Last, because it removes someone the other tests use.
 test("deleting an account removes that person and their pets", async () => {
   await denied(as(null, "select delete_account()"));
+  await db.exec("set test.login_age = '301'");
+  await denied(as(HANA, "select delete_account()").catch((e) => { throw new Error(e.message === "Log in again first" ? "permission denied" : e.message); }));
+  await db.exec("set test.login_age = '0'");
   await as(HANA, "select delete_account()");
   const people = await as<{ id: string }>(null, "select id from profiles order by id");
   assert.deepEqual(people.map((p) => p.id), [JO, PRIYA]);
