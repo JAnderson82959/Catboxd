@@ -408,6 +408,94 @@ test("the link in a pet email turns them off without logging in", async () => {
   assert.equal(await on(), false);
 });
 
+const file = (who: string, n: number) => `${who}/00000000-0000-0000-0000-0000000000${n + 10}.jpg`;
+const upload = "insert into gallery_photos (animal_id, photo_path) values ($1, $2)";
+const pick = "insert into gallery_photos (animal_id, meeting_id) values ($1, $2)";
+/** Hana's empty gallery for Miso, and an entry of Priya's with a photo to pick. */
+async function galleryOfMiso() {
+  await db.exec("delete from gallery_photos; delete from meetings");
+  const add = "insert into meetings (user_id, animal_id, met_on, rating, photo_path) values ($1, $2, current_date, 4, $3) returning id";
+  const [{ id: entry }] = (await db.query<{ id: string }>(add, [PRIYA, miso, file(PRIYA, 0)])).rows;
+  const inside = async (who: string | null = null) => (await as<{ it: string }>(who, "select coalesce(photo_path::text, meeting_id::text) as it from gallery_photos order by position")).map((r) => r.it);
+  return { entry, add, inside };
+}
+
+test("only the owner fills a gallery, with their own photos or ones from that pet's entries", async () => {
+  const { entry, add, inside } = await galleryOfMiso();
+  await as(HANA, upload, [miso, file(HANA, 1)]);
+  await as(HANA, pick, [miso, entry]);
+  assert.deepEqual(await inside(), [file(HANA, 1), entry]);
+  await assert.rejects(as(HANA, pick, [miso, entry]), /unique/);
+
+  for (const who of [PRIYA, null]) await denied(as(who, upload, [miso, file(PRIYA, 2)]));
+  await denied(as(HANA, upload, [miso, file(PRIYA, 0)]));
+  await denied(as(HANA, upload, [miso, "samples/miso.svg"]));
+  // Not from another pet, and not an entry with no photo.
+  const other = (await db.query<{ id: string }>(add, [PRIYA, admiral, file(PRIYA, 3)])).rows[0].id;
+  const plain = (await db.query<{ id: string }>(add, [PRIYA, miso, null])).rows[0].id;
+  for (const id of [other, plain]) await denied(as(HANA, pick, [miso, id]));
+  await assert.rejects(as(HANA, "insert into gallery_photos (animal_id, photo_path, meeting_id) values ($1, $2, $3)", [miso, file(HANA, 4), plain]), /check constraint|row-level/);
+
+  await as(PRIYA, "delete from gallery_photos");
+  assert.equal((await inside()).length, 2);
+  await denied(as(HANA, "update gallery_photos set photo_path = $1", [file(PRIYA, 0)]));
+});
+
+test("a gallery holds 12 photos, in the order the owner chose", async () => {
+  const { inside } = await galleryOfMiso();
+  for (let n = 1; n <= 12; n++) await as(HANA, upload, [miso, file(HANA, n)]);
+  await assert.rejects(as(HANA, upload, [miso, file(HANA, 13)]), /up to 12 photos/);
+  const ids = (await as<{ id: string }>(HANA, "select id from gallery_photos order by position desc")).map((r) => r.id);
+  await as(PRIYA, "select arrange_gallery($1)", [ids]);
+  assert.equal((await inside())[0], file(HANA, 1), "nobody else can change the order");
+  await denied(as(null, "select arrange_gallery($1)", [ids]));
+  await as(HANA, "select arrange_gallery($1)", [ids]);
+  assert.deepEqual(await inside(), Array.from({ length: 12 }, (_, n) => file(HANA, 12 - n)));
+  // A gap in the middle leaves room for one more, at the end.
+  await as(HANA, "delete from gallery_photos where id = $1", [ids[3]]);
+  await as(HANA, upload, [miso, file(HANA, 14)]);
+  assert.equal((await inside()).at(-1), file(HANA, 14));
+});
+
+test("whoever took a photo decides whether it is in a gallery", async () => {
+  const { entry, inside } = await galleryOfMiso();
+  const picked = async () => { await as(HANA, pick, [miso, entry]); assert.equal((await inside()).length, 1); };
+  await picked();
+  await as(PRIYA, "update meetings set rating = 2, review = 'Hm' where id = $1", [entry]);
+  assert.equal((await inside()).length, 1);
+  // The owner did not choose the new photo, so it has to be picked again.
+  await as(PRIYA, "update meetings set photo_path = $1 where id = $2", [file(PRIYA, 5), entry]);
+  assert.equal((await inside()).length, 0);
+  await picked();
+  await as(HANA, "update meetings set gallery_ok = false where id = $1", [entry]);
+  assert.equal((await inside()).length, 1);
+  await as(PRIYA, "update meetings set gallery_ok = false where id = $1", [entry]);
+  assert.equal((await inside()).length, 0);
+  await denied(as(HANA, pick, [miso, entry]));
+  await as(PRIYA, "update meetings set gallery_ok = true where id = $1", [entry]);
+  await picked();
+  await as(PRIYA, "delete from meetings where id = $1", [entry]);
+  assert.equal((await inside()).length, 0);
+});
+
+test("a block takes photos out of galleries, and hides them from the people in it", async () => {
+  const { entry, inside } = await galleryOfMiso();
+  await as(HANA, upload, [miso, file(HANA, 1)]);
+  await as(HANA, pick, [miso, entry]);
+  // Jo and Hana have blocked each other, so Jo sees nothing of Miso.
+  assert.equal((await inside(JO)).length, 0);
+  // Someone who blocks Priya sees the gallery without Priya's photo.
+  const SAM = "00000000-0000-0000-0000-000000000004";
+  await db.query("insert into auth.users values ($1, $2)", [SAM, JSON.stringify({ username: "sam_s" })]);
+  await as(SAM, "insert into blocks (blocker_id, blocked_id) values ($1, $2)", [SAM, PRIYA]);
+  assert.deepEqual(await inside(SAM), [file(HANA, 1)]);
+  assert.equal((await inside()).length, 2);
+  await as(PRIYA, "insert into blocks (blocker_id, blocked_id) values ($1, $2)", [PRIYA, HANA]);
+  assert.deepEqual(await inside(), [file(HANA, 1)]);
+  await db.query("delete from blocks where blocker_id = $1", [PRIYA]);
+  await db.query("delete from auth.users where id = $1", [SAM]);
+});
+
 test("nobody can flood the site", async () => {
   const pets = "insert into animals (slug, name, owner_id) select $2 || n, 'Many', $1 from generate_series(1, $3::int) n";
   await assert.rejects(as(PRIYA, pets, [PRIYA, "many", 51]), /up to 50 pets/);

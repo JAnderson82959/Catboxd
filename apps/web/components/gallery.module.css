@@ -1,0 +1,25 @@
+.small { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.small button { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; background: var(--slot); overflow: hidden; }
+.small img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+
+.large { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+.large[open] { display: flex; flex-direction: column; }
+.top, .steps { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; }
+.steps { justify-content: center; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.strip { flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; outline-offset: -3px; }
+.strip::-webkit-scrollbar { display: none; }
+.strip > li { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-inline: 20px; scroll-snap-align: center; scroll-snap-stop: always; }
+.strip img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; }
+.caption { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 20px; min-height: 44px; max-width: 480px; }
+.caption a { padding-block: 10px; }
+@media (prefers-reduced-motion: reduce) { .strip { scroll-behavior: auto; } }
+
+.edit { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; }
+.edit li { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.edit img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: var(--slot); }
+.edit form { display: contents; }
+.buttons { display: flex; gap: 6px; }
+.buttons button { min-width: 34px; padding-inline: 7px; font-size: .9375rem; }
+.buttons > :last-child button { flex: 1; }
+.add { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.add input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 3px; }

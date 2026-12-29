@@ -6,12 +6,12 @@ export function Danger({ label, children }: { label: string; children: ReactNode
   return <details className={styles.danger}><summary>{label}</summary>{children}</details>;
 }
 
-export function DeleteButton({ label, warning, action }: { label: string; warning: string; action: () => Promise<void> }) {
+export function DeleteButton({ label, warning, action, button = "Delete" }: { label: string; warning: string; action: () => Promise<void>; button?: string }) {
   return (
     <Danger label={label}>
       <form action={action} className="section">
         <p className="soft">{warning}</p>
-        <div><button className="button danger">Delete</button></div>
+        <div><button className="button danger">{button}</button></div>
       </form>
     </Danger>
   );

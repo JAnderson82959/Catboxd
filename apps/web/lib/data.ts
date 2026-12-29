@@ -200,17 +200,43 @@ async function friendRatings(animalId: string): Promise<FriendRating[]> {
   return rows.map((r) => ({ person: toPerson(r.person), rating: r.rating! }));
 }
 
+export interface GalleryPhoto {
+  id: string;
+  photo: string;
+  /** The entry it was picked from, and whose that is. Null for the owner's uploads. */
+  meetingId: string | null;
+  person: Person | null;
+}
+async function getGallery(animalId: string): Promise<GalleryPhoto[]> {
+  const rows = must(await (await db()).from("gallery_photos")
+    .select(`id, photo_path, meeting:meetings(id, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}))` as const)
+    .eq("animal_id", animalId).order("position").order("id"));
+  return rows.flatMap((g) => {
+    const photo = photoUrl(g.meeting?.photo_path ?? g.photo_path);
+    return photo ? [{ id: g.id, photo, meetingId: g.meeting?.id ?? null, person: g.meeting && toPerson(g.meeting.person) }] : [];
+  });
+}
+/** Photos on people's entries for a pet that could go in its gallery and are not there yet. */
+export async function getPhotosToPick(animalId: string): Promise<{ meetingId: string; photo: string; person: Person }[]> {
+  const [client, gallery] = [await db(), await getGallery(animalId)];
+  const rows = must(await client.from("meetings").select(`id, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON})` as const)
+    .eq("animal_id", animalId).eq("gallery_ok", true).not("photo_path", "is", null).order("created_at", { ascending: false }).limit(100));
+  const picked = new Set(gallery.map((g) => g.meetingId));
+  return rows.filter((m) => !picked.has(m.id)).map((m) => ({ meetingId: m.id, photo: photoUrl(m.photo_path)!, person: toPerson(m.person) }));
+}
+
 export const getAnimal = cache(async (slug: string) => {
   const [client, viewer] = [await db(), await getUserId()];
   const row = must(await client.from("animal_cards").select(CARD).eq("slug", slug).limit(1))[0];
   if (!row) return null;
   const animal = toCard(row);
-  const [reviews, counts, favorites, friends] = await Promise.all([
+  const [reviews, counts, favorites, friends, gallery] = await Promise.all([
     client.from("meetings").select(MEETING).eq("animal_id", animal.id).eq("is_review", true)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(50),
     client.from("rating_counts").select("rating, people").eq("animal_id", animal.id),
     viewer ? client.from("favorites").select("animal_id").eq("user_id", viewer) : null,
     friendRatings(animal.id),
+    getGallery(animal.id),
   ]);
   const buckets = new Array<number>(10).fill(0);
   for (const c of must(counts)) buckets[c.rating! * 2 - 1] = c.people!;
@@ -223,6 +249,7 @@ export const getAnimal = cache(async (slug: string) => {
     reviews: await toMeetingCards(must(reviews)),
     histogram: buckets,
     friends,
+    gallery,
     favorite: mine.some((f) => f.animal_id === animal.id),
     favoritesFull: mine.length >= MAX_FAVORITES,
   };

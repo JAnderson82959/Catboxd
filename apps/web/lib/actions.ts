@@ -128,9 +128,11 @@ export async function updateAnimal(id: string, _: AnimalFormState, form: FormDat
 /** Takes everyone's entries about this pet with it. Their photos stay in their own folders. */
 export async function deleteAnimal(id: string) {
   const { viewer, client } = await signedIn();
+  const gallery = await client.from("gallery_photos").select("photo_path").eq("animal_id", id).not("photo_path", "is", null);
   const removed = await client.from("animals").delete().match({ id, owner_id: viewer }).select("photo_path");
   check(removed);
-  await deletePhoto(removed.data?.[0]?.photo_path);
+  // Nothing comes back when the pet is not theirs.
+  if (removed.data?.length) for (const { photo_path } of [...removed.data, ...(gallery.data ?? [])]) await deletePhoto(photo_path);
   redirect("/");
 }
 
@@ -173,6 +175,43 @@ export async function deleteMeeting(id: string) {
   const meeting = removed.data?.[0];
   await deletePhoto(meeting?.photo_path);
   redirect(meeting?.animal ? `/animals/${meeting.animal.slug}` : "/");
+}
+
+/** Adds one of the owner's own photos. Returns what went wrong, or null. */
+export async function addGalleryPhoto(animalId: string, form: FormData): Promise<string | null> {
+  const { client } = await signedIn();
+  const { photo, error } = readPhoto(form);
+  if (!photo) return error ?? "Choose a photo.";
+  const failed = await saveWithPhoto({ photo }, async ({ photo_path }) =>
+    problem((await client.from("gallery_photos").insert({ animal_id: animalId, photo_path })).error));
+  if (!failed) revalidatePath("/", "layout");
+  return failed;
+}
+
+/** Adds the photo on someone's entry for this pet. */
+export async function pickGalleryPhoto(animalId: string, meetingId: string) {
+  const { client } = await signedIn();
+  const added = await client.from("gallery_photos").insert({ animal_id: animalId, meeting_id: meetingId });
+  check(added.error?.code === DUPLICATE ? { error: null } : added);
+}
+
+/** A photo picked from someone's entry stays on that entry. */
+export async function removeGalleryPhoto(id: string) {
+  const { client } = await signedIn();
+  const removed = await client.from("gallery_photos").delete().eq("id", id).select("photo_path");
+  check(removed);
+  await deletePhoto(removed.data?.[0]?.photo_path);
+}
+
+export async function arrangeGallery(ids: string[]) {
+  const { client } = await signedIn();
+  check(await client.rpc("arrange_gallery", { photos: ids }));
+}
+
+/** Takes the viewer's own photo out of a pet's gallery, and keeps it out. */
+export async function leaveGallery(meetingId: string) {
+  const { viewer, client } = await signedIn();
+  check(await client.from("meetings").update({ gallery_ok: false }).match({ id: meetingId, user_id: viewer }));
 }
 
 export async function toggleFollow(personId: string) {

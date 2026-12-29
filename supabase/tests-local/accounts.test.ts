@@ -164,6 +164,24 @@ test("the owner is told about new ratings, and nobody else is", async () => {
   assert.ok((await cat.client.from("notification_settings").select("email_since").single()).data!.email_since);
 });
 
+test("a gallery takes the owner's photos and picked ones, and never too many at once", async () => {
+  const theirs = await add(ann, "tgallery");
+  const photo = (p: typeof ann) => `${p.id}/${crypto.randomUUID()}.jpg`;
+  const upload = (p: typeof ann, photo_path: string) => p.client.from("gallery_photos").insert({ animal_id: theirs, photo_path });
+  const { data: entry, error } = await ben.client.from("meetings").insert({ user_id: ben.id, animal_id: theirs, met_on: day(), rating: 3, photo_path: photo(ben) }).select("id").single();
+  assert.ifError(error);
+  assert.ifError((await ann.client.from("gallery_photos").insert({ animal_id: theirs, meeting_id: entry!.id })).error);
+  assert.ok((await upload(ben, photo(ben))).error);
+  const results = await Promise.all(Array.from({ length: 15 }, () => upload(ann, photo(ann))));
+  assert.equal(results.filter((r) => !r.error).length, 11);
+  assert.deepEqual([...new Set(results.flatMap((r) => r.error?.code ?? []))], ["PT429"]);
+  const { data } = await visitor.from("gallery_photos").select("photo_path, meeting:meetings(id, person:profiles!meetings_user_id_fkey!inner(id))").eq("animal_id", theirs).order("position");
+  assert.equal(data!.length, 12);
+  assert.deepEqual(data![0], { photo_path: null, meeting: { id: entry!.id, person: { id: ben.id } } });
+  assert.ifError((await ben.client.from("meetings").update({ gallery_ok: false }).eq("id", entry!.id)).error);
+  assert.equal((await visitor.from("gallery_photos").select("id").eq("animal_id", theirs)).data!.length, 11);
+});
+
 test("changing a password needs the current one, unless a reset link was used", async () => {
   const dee = await join("dee");
   const next = `new-${crypto.randomUUID()}`;

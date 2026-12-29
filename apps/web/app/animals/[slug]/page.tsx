@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Gallery } from "@/components/gallery";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart, ReviewPhoto } from "@/components/ui";
@@ -29,7 +30,7 @@ const FriendRatings = ({ list }: { list: FriendRating[] }) => (
 export default async function AnimalPage({ params }: PageProps<"/animals/[slug]">) {
   const found = await getAnimal((await params).slug);
   if (!found) notFound();
-  const { animal, isOwner, reviews, histogram, friends, favorite, favoritesFull, signedIn, viewerId } = found;
+  const { animal, isOwner, reviews, histogram, friends, gallery, favorite, favoritesFull, signedIn, viewerId } = found;
   const photo = animal.photo?.endsWith(".svg") ? null : animal.photo;
   const backdrop = animal.backdrop ?? photo;
   return (
@@ -52,28 +53,36 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
           {isOwner && <div><Link href={`/animals/${animal.slug}/edit`} className="button quiet">Edit</Link></div>}
           {animal.about && <p className={styles.about}>{animal.about}</p>}
         </div>
-        <section className={`section ${styles.animalReviews}`}>
-          <Heading>Reviews</Heading>
-          {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
-          {reviews.map((m) => (
-            <article key={m.id} className={styles.article} style={{ gap: 14 }}>
-              <Avatar person={m.person} size={40} />
-              <div>
-                <div className={styles.row}>
-                  <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
-                  <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
+        <div className={`stack ${styles.animalReviews}`}>
+          {(isOwner || gallery.length > 0) && (
+            <section className="section">
+              <Heading link={isOwner ? { href: `/animals/${animal.slug}/photos`, label: gallery.length ? "Edit photos" : "Add photos" } : undefined}>Photos</Heading>
+              <Gallery photos={gallery} name={animal.name} animalId={animal.id} viewerId={viewerId} isOwner={isOwner} />
+            </section>
+          )}
+          <section className="section">
+            <Heading>Reviews</Heading>
+            {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
+            {reviews.map((m) => (
+              <article key={m.id} className={styles.article} style={{ gap: 14 }}>
+                <Avatar person={m.person} size={40} />
+                <div>
+                  <div className={styles.row}>
+                    <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
+                    <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
+                  </div>
+                  {m.review && <p className="review">{m.review}</p>}
+                  <ReviewPhoto review={m} />
+                  <div className={styles.row}>
+                    <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
+                    {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
+                    {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
+                  </div>
                 </div>
-                {m.review && <p className="review">{m.review}</p>}
-                <ReviewPhoto review={m} />
-                <div className={styles.row}>
-                  <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
-                  {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
-                  {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
-                </div>
-              </div>
-            </article>
-          ))}
-        </section>
+              </article>
+            ))}
+          </section>
+        </div>
         <aside className={styles.animalSide}>
           <div className={`panel ${styles.rate}`}>
             <h2>Rate {animal.name}</h2>

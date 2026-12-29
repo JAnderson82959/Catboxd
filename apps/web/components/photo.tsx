@@ -49,6 +49,13 @@ function toJpeg({ canvas }: Chosen, { left, top, width, height }: Box): string {
   return url;
 }
 
+/** The whole photo, ready to send. Fails if the file is not a photo. */
+export async function shrink(file: File): Promise<string> {
+  const chosen = await open(file);
+  URL.revokeObjectURL(chosen.url);
+  return toJpeg(chosen, { left: 0, top: 0, width: 1, height: 1 });
+}
+
 /**
  * Picks a photo. With a frame (its width divided by its height) the photo is
  * cropped to fit, and people can choose which part to keep. Without one, the

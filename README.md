@@ -55,4 +55,6 @@ npm run build
 - Notifications are read from other people's diary entries for your pets, so there is nothing to
   keep in step. Emails about them are optional and sent by `send_pet_emails` in the database, using
   the same `report_email_key`. Its limits are explained there.
+- A pet's gallery holds the owner's uploads and links to photos on people's entries. The rules for it
+  are in `0012_gallery.sql`.
 - Photos are redrawn in the browser before upload, which removes their location.

@@ -109,6 +109,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gallery_photos": {
+                  Row: {
+                    "animal_id": string,"created_at": string,"id": string,"meeting_id": string | null,"photo_path": string | null,"position": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "animal_id": string,"created_at"?: string,"id"?: string,"meeting_id"?: string | null,"photo_path"?: string | null,"position"?: number
+                  }
+                  Update: {
+                    "animal_id"?: string,"created_at"?: string,"id"?: string,"meeting_id"?: string | null,"photo_path"?: string | null,"position"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gallery_photos_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animal_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photos_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photos_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: true
+      referencedRelation: "latest_ratings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photos_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: true
+      referencedRelation: "meetings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "gallery_photos_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: true
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"likes": {
                   Row: {
                     "created_at": string,"meeting_id": string,"user_id": string
@@ -149,14 +193,14 @@ isOneToOne: false
                   ]
                 },"meetings": {
                   Row: {
-                    "animal_id": string,"created_at": string,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"gallery_ok": boolean,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "animal_id": string,"created_at"?: string,"id"?: string,"is_review"?: never,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"user_id": string
+                    "animal_id": string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"user_id": string
                   }
                   Update: {
-                    "animal_id"?: string,"created_at"?: string,"id"?: string,"is_review"?: never,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"user_id"?: string
+                    "animal_id"?: string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -425,7 +469,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "can_upload_photo":
+            "arrange_gallery":
+{ Args: { "photos": (string)[] }; Returns: undefined
+                           },
+"can_upload_photo":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "delete_account":
