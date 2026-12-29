@@ -164,6 +164,16 @@ test("the owner is told about new ratings, and nobody else is", async () => {
   assert.ok((await cat.client.from("notification_settings").select("email_since").single()).data!.email_since);
 });
 
+test("a profile picture shows next to someone's name, and is only theirs to change", async () => {
+  const photo_path = `${ben.id}/${crypto.randomUUID()}.jpg`;
+  const set = (p: typeof ann, path: string) => p.client.from("profiles").update({ photo_path: path }).eq("id", ben.id).select("id");
+  assert.equal((await set(ben, photo_path)).data!.length, 1);
+  assert.equal((await set(ann, `${ann.id}/${crypto.randomUUID()}.jpg`)).data!.length, 0);
+  assert.ok((await set(ben, `${ann.id}/${crypto.randomUUID()}.jpg`)).error);
+  assert.equal((await visitor.from("profiles").select("photo_path").eq("id", ben.id).single()).data!.photo_path, photo_path);
+  assert.ifError((await ben.client.from("profiles").update({ photo_path: null }).eq("id", ben.id)).error);
+});
+
 test("a gallery takes the owner's photos and picked ones, and never too many at once", async () => {
   const theirs = await add(ann, "tgallery");
   const photo = (p: typeof ann) => `${p.id}/${crypto.randomUUID()}.jpg`;

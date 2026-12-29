@@ -11,7 +11,7 @@ export type FormState = {
   fix?: { href: string; label: string };
 };
 
-const Context = createContext<{ id: string; errors: FormState["errors"] }>({ id: "", errors: {} });
+export const FormContext = createContext<{ id: string; errors: FormState["errors"] }>({ id: "", errors: {} });
 
 export function Form({ action, button, danger, clear, once, children }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
@@ -43,7 +43,7 @@ export function Form({ action, button, danger, clear, once, children }: {
       }}
       className="section"
     >
-      <Context value={{ id, errors: state.errors }}>{children}</Context>
+      <FormContext value={{ id, errors: state.errors }}>{children}</FormContext>
       {state.errors.form && (
         <p className="error" role="alert">
           {state.errors.form}
@@ -66,7 +66,7 @@ export function Field({ name, label, hint, type = "text", ...rest }: {
   maxLength?: number;
   required?: boolean;
 }) {
-  const { id: form, errors } = use(Context);
+  const { id: form, errors } = use(FormContext);
   const id = `${form}-${name}`;
   const error = errors[name];
   const props = {
@@ -85,7 +85,7 @@ export function Field({ name, label, hint, type = "text", ...rest }: {
 
 /** Pick one. */
 export function Choices({ name, label, options }: { name: string; label: string; options: readonly string[] }) {
-  const { id: form, errors } = use(Context);
+  const { id: form, errors } = use(FormContext);
   const id = `${form}-${name}-note`;
   return (
     <fieldset className="field" aria-describedby={errors[name] ? id : undefined}>

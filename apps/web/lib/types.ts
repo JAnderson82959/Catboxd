@@ -3,6 +3,7 @@ export interface Person {
   username: string;
   name: string;
   bio: string;
+  photo: string | null;
 }
 export interface Animal {
   id: string;

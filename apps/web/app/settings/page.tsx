@@ -2,6 +2,7 @@ import { LIMITS } from "@catboxd/shared";
 import type { Metadata } from "next";
 import { Danger } from "@/components/danger";
 import { Field, Form } from "@/components/form";
+import { PhotoInput } from "@/components/photo";
 import { Header, Heading } from "@/components/ui";
 import { logOut } from "@/lib/auth-actions";
 import { getBlocked, getEmail, requireViewer, wantsPetEmails } from "@/lib/data";
@@ -24,6 +25,8 @@ export default async function Settings() {
         <section className="section">
           <Heading>Profile</Heading>
           <Form action={saveProfile} button="Save profile">
+            {/* Starts afresh once a new photo is saved, so it is not sent twice. */}
+            <PhotoInput key={viewer.photo} label="Add a photo" frame={1} round current={viewer.photo} />
             <Field name="name" label="Name" autoComplete="name" defaultValue={viewer.name} maxLength={LIMITS.displayName} required />
             <Field
               name="username" label="Username" autoComplete="off" defaultValue={viewer.username} maxLength={LIMITS.username} required

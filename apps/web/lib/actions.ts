@@ -1,11 +1,11 @@
 "use server";
 
-import { entryDate, MAX_FAVORITES, parseAnimal, parseComment, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
+import { entryDate, MAX_FAVORITES, parseAnimal, parseComment, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/form";
-import { LIMIT_REACHED, TODAYS_LIMIT } from "./limits";
-import { db, getUserId } from "./supabase";
+import { LIMIT_REACHED } from "./limits";
+import { deletePhoto, DUPLICATE, FAILED, readForm, readPhoto, saveWithPhoto, signedIn, text } from "./saving";
 
 // Anyone can call a server action directly, so each one checks its input and
 // who is asking. The database then applies its own rules on top.
@@ -13,75 +13,15 @@ import { db, getUserId } from "./supabase";
 export type AnimalFormState = { errors: Errors<keyof AnimalInput | "photo" | "form"> };
 export type MeetingFormState = { errors: Errors<keyof MeetingInput | "photo" | "form"> };
 
-const FAILED = "That did not save. Try again in a moment.";
-const DUPLICATE = "23505"; // Postgres: this already exists
 /** What to tell someone when a save failed, or null if it worked. */
 const problem = (error: { code: string; message: string } | null) => (!error ? null : error.code === LIMIT_REACHED ? error.message : FAILED);
 
-const text = (form: FormData, key: string) => {
-  const v = form.get(key);
-  return typeof v === "string" ? v : undefined;
-};
-async function signedIn() {
-  const viewer = (await getUserId()) ?? redirect("/login");
-  return { viewer, client: await db() };
-}
 /** A change that failed is reported, never shown as if it had worked. */
 function check({ error }: { error: { message: string } | null }) {
   if (error) throw new Error(`Database: ${error.message}`);
   revalidatePath("/", "layout");
 }
 
-const MAX_PHOTO = 900_000;
-/** The browser sends a shrunken JPEG, which also strips its location. */
-function readPhoto(form: FormData): { photo: Buffer | null; remove?: boolean; error?: string } {
-  const sent = text(form, "photo");
-  if (sent === "remove") return { photo: null, remove: true };
-  if (!sent) return { photo: null };
-  const [, base64] = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/.exec(sent.length <= MAX_PHOTO ? sent : "") ?? [];
-  const photo = base64 ? Buffer.from(base64, "base64") : null;
-  // Every JPEG starts with these three bytes.
-  if (!photo || photo.subarray(0, 3).toString("hex") !== "ffd8ff") {
-    return { photo: null, error: "That photo could not be used. Try another one." };
-  }
-  return { photo };
-}
-
-/**
- * Uploads the photo, saves the row, and removes the photo if the row fails.
- * Once a photo has been replaced or removed, its old file is deleted.
- * Returns what went wrong, or null.
- */
-async function saveWithPhoto(
-  { photo, remove }: { photo: Buffer | null; remove?: boolean },
-  save: (change: { photo_path?: string | null }) => Promise<string | null>,
-  old?: unknown,
-): Promise<string | null> {
-  const { viewer, client } = await signedIn();
-  const path = photo && `${viewer}/${crypto.randomUUID()}.jpg`;
-  if (path && (await client.storage.from("photos").upload(path, photo, { contentType: "image/jpeg", cacheControl: "31536000" })).error) {
-    const { data: allowed } = await client.rpc("can_upload_photo");
-    return allowed === false ? TODAYS_LIMIT : FAILED;
-  }
-  const failed = await save(path ? { photo_path: path } : remove ? { photo_path: null } : {});
-  if (failed) await deletePhoto(path);
-  else if (path || remove) await deletePhoto(old);
-  return failed;
-}
-
-/** Sample drawings are not uploads, so they are left alone. */
-async function deletePhoto(path: unknown) {
-  const { viewer, client } = await signedIn();
-  if (typeof path === "string" && path.startsWith(`${viewer}/`)) await client.storage.from("photos").remove([path]);
-}
-
-/** The form's fields and photo, or what is wrong with them. */
-function readForm<T, K extends string>(parsed: Result<T, K>, form: FormData) {
-  const photo = readPhoto(form);
-  if (parsed.ok && !photo.error) return { fields: parsed.value, photo, errors: null };
-  const errors: Errors<K | "photo"> = { ...(parsed.ok ? {} : parsed.errors), ...(photo.error ? { photo: photo.error } : {}) } as Errors<K | "photo">;
-  return { fields: null, photo, errors };
-}
 const readAnimal = (form: FormData) =>
   readForm(parseAnimal({ name: text(form, "name"), looks: text(form, "looks"), about: text(form, "about") }), form);
 const readMeeting = (form: FormData) =>

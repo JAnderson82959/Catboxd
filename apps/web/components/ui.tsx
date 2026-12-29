@@ -12,6 +12,14 @@ const PAW =
 
 const COLOURS = ["#4a3f63", "#8c4a66", "#3f6687", "#6b5a2c", "#3d6b57", "#7a4a35"];
 export function Avatar({ person, size = 28 }: { person: Person; size?: number }) {
+  if (person.photo) {
+    return (
+      <span aria-hidden className={styles.avatar} style={{ "--size": `${size}px` } as CSSProperties}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={person.photo} alt="" />
+      </span>
+    );
+  }
   const hash = [...person.id].reduce((n, c) => n + c.charCodeAt(0), 0);
   const initials = person.name.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("");
   return (

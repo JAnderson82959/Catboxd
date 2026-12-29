@@ -147,6 +147,18 @@ test("blocking hides both people from each other", async () => {
   await denied(as(JO, "insert into follows (follower_id, followed_id) values ($1, $2)", [JO, HANA]));
 });
 
+test("a profile picture is your own, from your own folder", async () => {
+  const set = "update profiles set photo_path = $2 where id = $1 returning photo_path";
+  const mine = `${JO}/${HANA}.jpg`;
+  assert.deepEqual(await as(JO, set, [JO, mine]), [{ photo_path: mine }]);
+  assert.deepEqual(await as(null, "select photo_path from profiles where id = $1", [JO]), [{ photo_path: mine }]);
+  assert.deepEqual(await as(PRIYA, set, [JO, null]), []);
+  for (const path of [`${PRIYA}/${HANA}.jpg`, "samples/miso.svg", "https://example.com/a.jpg"]) {
+    await assert.rejects(as(JO, set, [JO, path]), /check constraint/);
+  }
+  assert.deepEqual(await as(JO, set, [JO, null]), [{ photo_path: null }]);
+});
+
 test("reports cannot be read back, and photos go in your own folder", async () => {
   await as(JO, "insert into reports (reporter_id, profile_id, reason) values ($1, $2, 'Rude')", [JO, PRIYA]);
   await denied(as(JO, "select * from reports"));

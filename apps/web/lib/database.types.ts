@@ -303,14 +303,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "bio": string,"created_at": string,"display_name": string,"id": string,"username": string
+                    "bio": string,"created_at": string,"display_name": string,"id": string,"photo_path": string | null,"username": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "bio"?: string,"created_at"?: string,"display_name": string,"id": string,"username": string
+                    "bio"?: string,"created_at"?: string,"display_name": string,"id": string,"photo_path"?: string | null,"username": string
                   }
                   Update: {
-                    "bio"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"username"?: string
+                    "bio"?: string,"created_at"?: string,"display_name"?: string,"id"?: string,"photo_path"?: string | null,"username"?: string
                   }
                   Relationships: [
                     

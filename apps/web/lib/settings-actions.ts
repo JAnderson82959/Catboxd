@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/form";
 import type { Database } from "./database.types";
+import { DUPLICATE, FAILED as NOT_SAVED, readForm, saveWithPhoto } from "./saving";
 import { db, settings } from "./supabase";
 
 const FAILED: FormState = { errors: { form: "That did not work. Try again in a moment." } };
@@ -40,12 +41,17 @@ async function passwordError(email: string, password: string): Promise<string | 
 
 export async function saveProfile(_: FormState, form: FormData): Promise<FormState> {
   const { client, id } = await account();
-  const parsed = parseProfile({ name: text(form, "name"), username: text(form, "username"), bio: text(form, "bio") });
-  if (!parsed.ok) return { errors: parsed.errors };
-  const { name, username, bio } = parsed.value;
-  const { data, error } = await client.from("profiles").update({ display_name: name, username, bio }).eq("id", id).select("id");
-  if (error?.code === "23505") return { errors: { username: USERNAME_TAKEN } };
-  if (error || !data.length) return FAILED;
+  const { fields, photo, errors } = readForm(parseProfile({ name: text(form, "name"), username: text(form, "username"), bio: text(form, "bio") }), form);
+  if (errors) return { errors };
+  const { name, username, bio } = fields;
+  const { data: before } = await client.from("profiles").select("photo_path").eq("id", id).maybeSingle();
+  if (!before) return FAILED;
+  const failed = await saveWithPhoto(photo, async (change) => {
+    const { data, error } = await client.from("profiles").update({ display_name: name, username, bio, ...change }).eq("id", id).select("id");
+    if (error?.code === DUPLICATE) return USERNAME_TAKEN;
+    return error || !data.length ? NOT_SAVED : null;
+  }, before.photo_path);
+  if (failed) return { errors: { [failed === USERNAME_TAKEN ? "username" : "form"]: failed } };
   revalidatePath("/", "layout");
   return { errors: {}, done: "Profile saved." };
 }

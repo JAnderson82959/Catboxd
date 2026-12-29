@@ -1,7 +1,8 @@
 "use client";
 
 import { cropBox, type PhotoView } from "@catboxd/shared";
-import { useEffect, useId, useRef, useState } from "react";
+import { use, useEffect, useId, useRef, useState } from "react";
+import { FormContext } from "./form";
 import styles from "./ui.module.css";
 
 const MAX_CHARS = 880_000;
@@ -39,10 +40,10 @@ async function open(file: File): Promise<Chosen> {
  * The part of the photo to keep, at a sensible size. Redrawing also drops
  * everything hidden in the file, including where it was taken.
  */
-function toJpeg({ canvas }: Chosen, { left, top, width, height }: Box): string {
+function toJpeg({ canvas }: Chosen, { left, top, width, height }: Box, size = 1200): string {
   const from: [number, number, number, number] = [left * canvas.width, top * canvas.height, width * canvas.width, height * canvas.height];
   let url = "";
-  for (const longest of [1200, 900, 600]) {
+  for (const longest of [size, size * 0.75, size * 0.5]) {
     url = draw(canvas, from, longest).toDataURL("image/jpeg", 0.82);
     if (url.length <= MAX_CHARS) break;
   }
@@ -59,9 +60,9 @@ export async function shrink(file: File): Promise<string> {
 /**
  * Picks a photo. With a frame (its width divided by its height) the photo is
  * cropped to fit, and people can choose which part to keep. Without one, the
- * whole photo is used.
+ * whole photo is used. Round ones are for people, and are saved smaller.
  */
-export function PhotoInput({ label, frame, error, current }: { label: string; frame?: number; error?: string; current?: string | null }) {
+export function PhotoInput({ label, frame, round, error, current }: { label: string; frame?: number; round?: boolean; error?: string; current?: string | null }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
@@ -70,7 +71,9 @@ export function PhotoInput({ label, frame, error, current }: { label: string; fr
   const [removed, setRemoved] = useState(false);
   const [problem, setProblem] = useState("");
   const drag = useRef<{ x: number; y: number; box: Box } | null>(null);
-  const message = problem || error;
+  const { errors } = use(FormContext);
+  const message = problem || error || errors.photo;
+  const look = `${styles.photo} ${round ? styles.round : ""}`;
   const box = cropBox(chosen?.shape ?? 1, frame ?? chosen?.shape ?? 1, view);
   const shown = chosen?.url ?? (removed ? null : current);
 
@@ -78,10 +81,10 @@ export function PhotoInput({ label, frame, error, current }: { label: string; fr
   useEffect(() => {
     const form = input.current?.form;
     if (!form || !chosen) return;
-    const add = (e: FormDataEvent) => e.formData.set("photo", toJpeg(chosen, cropBox(chosen.shape, frame ?? chosen.shape, view)));
+    const add = (e: FormDataEvent) => e.formData.set("photo", toJpeg(chosen, cropBox(chosen.shape, frame ?? chosen.shape, view), round ? 400 : undefined));
     form.addEventListener("formdata", add);
     return () => form.removeEventListener("formdata", add);
-  }, [chosen, frame, view]);
+  }, [chosen, frame, round, view]);
   useEffect(() => () => { if (chosen) URL.revokeObjectURL(chosen.url); }, [chosen]);
 
   /** Moves the photo, in frame widths and heights, from where it was. */
@@ -119,7 +122,7 @@ export function PhotoInput({ label, frame, error, current }: { label: string; fr
       />
       {chosen && adjusting ? (
         <div
-          className={`${styles.photo} ${styles.moving}`}
+          className={`${look} ${styles.moving}`}
           // Leaves up and down for scrolling the page when the photo only moves sideways.
           style={{ aspectRatio: frame, touchAction: box.height < 1 ? "none" : "pan-y" }}
           role="group"
@@ -146,7 +149,7 @@ export function PhotoInput({ label, frame, error, current }: { label: string; fr
           <Placed url={chosen.url} box={box} />
         </div>
       ) : (
-        <label htmlFor={id} className={styles.photo} style={{ aspectRatio: frame ?? "auto" }}>
+        <label htmlFor={id} className={look} style={{ aspectRatio: frame ?? "auto" }}>
           {chosen && frame ? <Placed url={chosen.url} box={box} /> : shown ? <img src={shown} alt="Your chosen photo" className={frame ? undefined : styles.whole} /> : label}
         </label>
       )}
@@ -163,7 +166,7 @@ export function PhotoInput({ label, frame, error, current }: { label: string; fr
       {shown && (
         <div className={styles.photoButtons}>
           {chosen && frame && !adjusting && <button type="button" className="link-button" onClick={() => setAdjusting(true)}>Adjust photo</button>}
-          {chosen && adjusting && <button type="button" className="link-button" onClick={() => input.current?.click()}>Change photo</button>}
+          {(adjusting || !chosen) && <button type="button" className="link-button" onClick={() => input.current?.click()}>Change photo</button>}
           <button type="button" className="link-button" onClick={() => { setChosen(null); setAdjusting(false); setRemoved(true); }}>Remove photo</button>
         </div>
       )}

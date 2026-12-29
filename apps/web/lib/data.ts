@@ -27,13 +27,13 @@ export interface Comment {
   createdAt: string;
 }
 
-const PERSON = "id, username, display_name, bio";
+const PERSON = "id, username, display_name, bio, photo_path";
 const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
 const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
 const MEETING =
   `id, user_id, animal_id, met_on, created_at, rating, review, tags, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count), comments(count)` as const;
 
-interface PersonRow { id: string; username: string; display_name: string; bio: string }
+interface PersonRow { id: string; username: string; display_name: string; bio: string; photo_path: unknown }
 // Columns of a view are always typed as possibly null.
 type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
 interface MeetingRow {
@@ -57,7 +57,7 @@ const BACKDROPS: Record<string, string> = {
   "samples/miso.svg": "/samples/backdrop-window.svg",
   "samples/admiral.svg": "/samples/backdrop-harbour.svg",
 };
-const toPerson = (p: PersonRow): Person => ({ id: p.id, username: p.username, name: p.display_name, bio: p.bio });
+const toPerson = (p: PersonRow): Person => ({ id: p.id, username: p.username, name: p.display_name, bio: p.bio, photo: photoUrl(p.photo_path) });
 const toAnimal = (a: AnimalRow): Animal => ({
   id: a.id!,
   slug: a.slug!,

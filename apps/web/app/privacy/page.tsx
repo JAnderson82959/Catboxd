@@ -11,9 +11,9 @@ export default function Privacy() {
       <Header />
       <main className="wrap page prose">
         <h1 className="title">Privacy</h1>
-        <p className="muted">Last updated 28 December 2026</p>
+        <p className="muted">Last updated 29 December 2026</p>
         <h2>What anyone can see</h2>
-        <p>Your username, name, bio, pets, photos, ratings, reviews, comments, tags, diary, favorites, likes, and how many people you follow and are followed by are public. People do not need an account to see them, and search engines may list them.</p>
+        <p>Your username, name, picture, bio, pets, photos, ratings, reviews, comments, tags, diary, favorites, likes, and how many people you follow and are followed by are public. People do not need an account to see them, and search engines may list them.</p>
         <h2>What stays private</h2>
         <p>Your email address, your password, who you follow, who follows you, who you have blocked, and reports you send. People you follow can see that you follow them. Passwords are stored in a form we cannot read.</p>
         <h2>What we collect</h2>
