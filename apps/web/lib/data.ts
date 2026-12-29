@@ -209,6 +209,39 @@ export const getAnimal = cache(async (slug: string) => {
   };
 });
 
+export interface Notification {
+  id: string;
+  person: Person;
+  animal: Animal;
+  rating: number;
+  reviewed: boolean;
+  metOn: string;
+  /** Kept as the database wrote it. A Date would round it. */
+  createdAt: string;
+  isNew: boolean;
+}
+/** Other people's entries for the viewer's pets, newest first. */
+export async function getNotifications(): Promise<Notification[]> {
+  const rows = must(await (await db()).from("notifications")
+    .select(`id, rating, review, met_on, created_at, is_new, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL})` as const)
+    .order("created_at", { ascending: false }).limit(50));
+  return rows.map((n) => ({
+    id: n.id, person: toPerson(n.person), animal: toAnimal(n.animal), rating: n.rating,
+    reviewed: n.review !== "", metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
+  }));
+}
+export async function countNewNotifications(): Promise<number> {
+  if (!(await getUserId())) return 0;
+  const result = await (await db()).from("notifications").select("id", { count: "exact", head: true }).eq("is_new", true);
+  must(result);
+  return result.count ?? 0;
+}
+export async function wantsPetEmails(): Promise<boolean> {
+  const viewer = await getUserId();
+  if (!viewer) return false;
+  return must(await (await db()).from("notification_settings").select("email_since").eq("user_id", viewer))[0]?.email_since != null;
+}
+
 /** One of the viewer's own diary entries, to edit. */
 export async function getMyMeeting(id: string): Promise<MeetingCard | null> {
   const viewer = await getUserId();

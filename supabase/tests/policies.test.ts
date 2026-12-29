@@ -26,7 +26,7 @@ const migrations = new URL("../migrations/", import.meta.url);
 const SUPABASE = `
     create role anon; create role authenticated;
     create schema auth; create schema storage;
-    create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+    create table auth.users (id uuid primary key, raw_user_meta_data jsonb, email text, email_confirmed_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     create function auth.jwt() returns jsonb language sql stable as
@@ -262,6 +262,128 @@ test("a report outlives what it is about, for 90 days", async () => {
   await denied(as(HANA, "select delete_old_reports()"));
   await db.exec("update reports set created_at = now() - interval '91 days' where reason = 'A'; select delete_old_reports()");
   assert.deepEqual((await db.query("select reason from reports")).rows, [{ reason: "B" }]);
+});
+
+/** Starts the notification tests from nothing, with emails on for Hana. Returns ways to add an entry and to send. */
+async function notifying() {
+  await db.exec(`delete from meetings; delete from pet_emails; delete from net.sent; delete from net._http_response;
+    update notification_settings set seen_at = now() - interval '1 day', email_since = null;
+    update auth.users set email = raw_user_meta_data ->> 'username' || '@example.com';`);
+  await as(HANA, "select set_pet_emails(true)");
+  await db.exec("update notification_settings set email_since = now() - interval '1 day' where email_since is not null");
+  return {
+    rate: (who: string, minutesAgo: number, review = "", pet = miso) => db.query(
+      "insert into meetings (user_id, animal_id, met_on, rating, review, created_at) values ($1, $2, current_date, 4.5, $3, now() - $4 * interval '1 minute')", [who, pet, review, minutesAgo]),
+    send: async () => {
+      await db.exec("delete from net.sent; select send_pet_emails()");
+      return (await db.query<{ id: number; body: { to: string[]; subject: string; text: string; headers: Record<string, string> } }>("select id, body from net.sent order by id")).rows;
+    },
+    /** Moves everything that has happened an hour into the past. */
+    hourLater: () => db.exec(`update pet_emails set sent_at = sent_at - interval '1 hour', since = since - interval '1 hour';
+      update meetings set created_at = created_at - interval '1 hour';
+      update notification_settings set seen_at = seen_at - interval '1 hour', email_since = email_since - interval '1 hour';`),
+  };
+}
+
+test("notifications are other people's entries for your pets, and only you see them", async () => {
+  const { rate } = await notifying();
+  // Jo and Hana have blocked each other. Hana's own entry is not news to her.
+  for (const [who, ago] of [[PRIYA, 5], [PRIYA, 3], [HANA, 4], [JO, 4]] as const) await rate(who, ago);
+  await rate(PRIYA, 2, "", admiral);
+  const list = () => as<{ user_id: string; animal_id: string; is_new: boolean; at: string }>(HANA, "select user_id, animal_id, is_new, created_at::text as at from notifications order by created_at");
+  const [older, newer, ...rest] = await list();
+  assert.equal(rest.length, 0);
+  assert.deepEqual([older, newer].map((n) => [n.user_id, n.animal_id, n.is_new]), [[PRIYA, miso, true], [PRIYA, miso, true]]);
+  assert.deepEqual((await as<{ animal_id: string }>(JO, "select animal_id from notifications")).map((n) => n.animal_id), [admiral]);
+  assert.equal((await as(PRIYA, "select * from notifications")).length, 0);
+  await denied(as(null, "select * from notifications"));
+
+  await as(HANA, "select mark_notifications_seen($1)", [older.at]);
+  assert.deepEqual((await list()).map((n) => n.is_new), [false, true]);
+  await as(HANA, "select mark_notifications_seen('2999-01-01')");
+  assert.deepEqual((await list()).map((n) => n.is_new), [false, false]);
+  await rate(PRIYA, -1);
+  assert.equal((await list()).at(-1)!.is_new, true, "nobody can mark the future as seen");
+  assert.equal((await as<{ is_new: boolean }>(JO, "select is_new from notifications"))[0].is_new, true, "only your own are marked");
+});
+
+test("notification settings are private", async () => {
+  await notifying();
+  assert.deepEqual((await as<{ user_id: string }>(JO, "select user_id, seen_at, email_since from notification_settings")).map((r) => r.user_id), [JO]);
+  await denied(as(HANA, "select token from notification_settings"));
+  await denied(as(HANA, "update notification_settings set seen_at = now()"));
+  await denied(as(HANA, "select * from pet_emails"));
+  for (const who of [HANA, null]) await denied(as(who, "select send_pet_emails()"));
+  for (const call of ["set_pet_emails(true)", "mark_notifications_seen(now())"]) await denied(as(null, `select ${call}`));
+});
+
+test("pet emails are grouped, at most hourly, and only for people who want them", async () => {
+  const { rate, send, hourLater } = await notifying();
+  await rate(PRIYA, 5, "Secret review");
+  await rate(PRIYA, 5, "", admiral);
+  await rate(JO, 5);
+  await rate(PRIYA, 0);
+  const [first, ...others] = await send();
+  assert.equal(others.length, 0, "Jo has not turned them on");
+  assert.deepEqual([first.body.to, first.body.subject], [["hana@example.com"], "priya_2 reviewed Miso"]);
+  assert.match(first.body.text, /^priya_2 reviewed Miso, 4\.5 stars\nhttps:\/\/catboxd\.fyi\/animals\/miso\n\nSee them all: /);
+  assert.doesNotMatch(first.body.text, /Secret|jo_r/);
+
+  // The one that was still being saved waits for the next email, an hour on.
+  await rate(PRIYA, 0);
+  assert.equal((await send()).length, 0);
+  await hourLater();
+  const [second] = await send();
+  assert.equal(second.body.subject, "2 new ratings and reviews of your pets");
+  assert.equal(second.body.text.match(/priya_2 rated Miso, 4\.5 stars/g)!.length, 2);
+  await hourLater();
+  assert.equal((await send()).length, 0, "nothing is sent twice");
+
+  // Seen on the site already, or not confirmed.
+  await db.exec("update notification_settings set email_since = now() - interval '1 day' where email_since is not null");
+  await db.exec(`update auth.users set email_confirmed_at = null where id = '${HANA}'`);
+  assert.equal((await send()).length, 0);
+  await db.exec("update auth.users set email_confirmed_at = now()");
+  await as(HANA, "select mark_notifications_seen(now())");
+  assert.equal((await send()).length, 0);
+});
+
+test("a pet email that failed goes out again an hour later", async () => {
+  const { rate, send, hourLater } = await notifying();
+  await rate(PRIYA, 5);
+  const [failed] = await send();
+  await db.query("insert into net._http_response values ($1, 500)", [failed.id]);
+  assert.equal((await send()).length, 0);
+  await hourLater();
+  const [again] = await send();
+  assert.equal(again.body.subject, "priya_2 rated Miso");
+  await db.query("insert into net._http_response values ($1, 422)", [again.id]);
+  await send();
+  await hourLater();
+  assert.equal((await send()).length, 0, "one that can never be sent is dropped");
+});
+
+test("pet emails stop at 50 a day", async () => {
+  const { rate, send } = await notifying();
+  await rate(PRIYA, 5);
+  await db.exec("insert into pet_emails (since, sent_at) select now(), now() - interval '2 hours' from generate_series(1, 50)");
+  assert.equal((await send()).length, 0);
+  await db.exec("update pet_emails set sent_at = now() - interval '25 hours' where id = (select min(id) from pet_emails)");
+  assert.equal((await send()).length, 1);
+});
+
+test("the link in a pet email turns them off without logging in", async () => {
+  const { rate, send } = await notifying();
+  await rate(PRIYA, 5);
+  const [{ body }] = await send();
+  const [, token] = /Turn off these emails: https:\/\/catboxd\.fyi\/emails-off\?token=([0-9a-f-]{36})$/.exec(body.text)!;
+  assert.equal(body.headers["List-Unsubscribe"], `<https://catboxd.fyi/emails-off?token=${token}>`);
+  const off = async (link: string) => (await as<{ ok: boolean }>(null, "select turn_off_pet_emails($1) as ok", [link]))[0].ok;
+  const on = async () => (await as<{ email_since: string | null }>(HANA, "select email_since from notification_settings"))[0].email_since !== null;
+  assert.equal(await off(PRIYA), false);
+  assert.equal(await on(), true);
+  assert.equal(await off(token), true);
+  assert.equal(await on(), false);
 });
 
 test("nobody can flood the site", async () => {

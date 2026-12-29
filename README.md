@@ -52,4 +52,7 @@ npm run build
   open. Delete the reported row there if it breaks the rules.
 - New reports are emailed once an hour, if there are any. This needs two secrets in the dashboard's
   Vault: `report_email_key` (a Resend key that can only send) and `report_email_to` (your address).
+- Notifications are read from other people's diary entries for your pets, so there is nothing to
+  keep in step. Emails about them are optional and sent by `send_pet_emails` in the database, using
+  the same `report_email_key`. Its limits are explained there.
 - Photos are redrawn in the browser before upload, which removes their location.

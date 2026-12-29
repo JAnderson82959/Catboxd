@@ -4,18 +4,21 @@
 .brand:hover { text-decoration: none; }
 .nav { display: flex; gap: 24px; font-weight: 600; }
 .nav a { padding-block: 11px; }
-.search { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -14px; border-radius: 50%; }
-.search:hover { background: var(--raised); }
+.icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -14px; border-radius: 50%; }
+.icon:hover { background: var(--raised); text-decoration: none; }
+.count { position: absolute; top: 2px; left: 24px; min-width: 20px; padding-inline: 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 700; line-height: 20px; text-align: center; }
 @media (max-width: 640px) {
   .bar { column-gap: 8px; }
   .brand { gap: 7px; font-size: 1.5rem; }
-  .search { margin-right: 0; }
+  .icon { margin-right: 0; }
   .bar :global(.button) { padding-inline: 13px; }
   .nav { order: 3; width: 100%; }
   /* Log in and Sign up fill the first row, so search joins the second. */
   .guest .nav { width: auto; flex: 1 1 calc(100% - 60px); }
   .guest .search { order: 4; }
 }
+/* Keeps everything on one row on the narrowest phones. */
+@media (max-width: 350px) { .icon { margin-inline: -5px; } }
 
 .add { position: fixed; z-index: 10; right: max(24px, calc(50vw - 500px)); bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
 .add:hover { filter: brightness(1.08); }

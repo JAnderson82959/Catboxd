@@ -144,6 +144,26 @@ test("blocking hides people from each other", async () => {
   assert.equal((await cat.client.from("animal_cards").select("id").eq("id", pet)).data!.length, 1);
 });
 
+test("the owner is told about new ratings, and nobody else is", async () => {
+  const theirs = await add(cat, "tbell");
+  assert.ifError((await ben.client.from("meetings").insert({ user_id: ben.id, animal_id: theirs, met_on: day(), rating: 3 })).error);
+  const list = (p: typeof ann) => p.client.from("notifications").select("is_new, created_at, person:profiles!meetings_user_id_fkey!inner(id), animal:animals!inner(id)").eq("animal_id", theirs);
+  const [found] = (await list(cat)).data! as unknown as { is_new: boolean; created_at: string; person: { id: string }; animal: { id: string } }[];
+  assert.deepEqual([found.is_new, found.person.id, found.animal.id], [true, ben.id, theirs]);
+  assert.equal((await list(ben)).data!.length, 0);
+  assert.ok((await visitor.from("notifications").select("id")).error);
+  assert.ok((await visitor.from("notification_settings").select("user_id")).error);
+  assert.ok((await cat.client.from("notification_settings").select("token")).error);
+  assert.ok((await cat.client.from("pet_emails").select("id")).error);
+  for (const who of [visitor, cat.client]) assert.ok((await who.rpc("send_pet_emails")).error);
+  // The exact time from the database, so the newest one shown counts as seen.
+  assert.ifError((await cat.client.rpc("mark_notifications_seen", { until: found.created_at })).error);
+  assert.equal((await list(cat)).data![0].is_new, false);
+  assert.ifError((await cat.client.rpc("set_pet_emails", { enabled: true })).error);
+  assert.equal((await visitor.rpc("turn_off_pet_emails", { link: crypto.randomUUID() })).data, false);
+  assert.ok((await cat.client.from("notification_settings").select("email_since").single()).data!.email_since);
+});
+
 test("changing a password needs the current one, unless a reset link was used", async () => {
   const dee = await join("dee");
   const next = `new-${crypto.randomUUID()}`;

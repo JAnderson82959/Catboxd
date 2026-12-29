@@ -134,6 +134,12 @@ isOneToOne: false
       referencedRelation: "meetings"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "likes_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "likes_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -167,6 +173,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "meetings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notification_settings": {
+                  Row: {
+                    "email_since": string | null,"seen_at": string,"token": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "email_since"?: string | null,"seen_at"?: string,"token"?: string,"user_id": string
+                  }
+                  Update: {
+                    "email_since"?: string | null,"seen_at"?: string,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pet_emails": {
+                  Row: {
+                    "id": number,"request": number | null,"sent_at": string,"since": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"request"?: number | null,"sent_at"?: string,"since": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "id"?: never,"request"?: number | null,"sent_at"?: string,"since"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pet_emails_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -224,6 +270,12 @@ isOneToOne: false
       referencedRelation: "meetings"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "reports_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "reports_profile_id_fkey"
       columns: ["profile_id"]
 isOneToOne: false
@@ -257,6 +309,32 @@ isOneToOne: false
                 },"latest_ratings": {
                   Row: {
                     "animal_id": string,"created_at": string,"id": string,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "meetings_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animal_cards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "meetings_animal_id_fkey"
+      columns: ["animal_id"]
+isOneToOne: false
+      referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "meetings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "animal_id": string,"created_at": string,"id": string,"is_new": boolean | null,"met_on": string,"rating": number,"review": string,"user_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -331,6 +409,12 @@ isOneToOne: false
       referencedRelation: "meetings"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "reports_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "reports_profile_id_fkey"
       columns: ["profile_id"]
 isOneToOne: false
@@ -353,13 +437,25 @@ isOneToOne: false
 "is_blocked":
 { Args: { "other": string }; Returns: boolean
                            },
+"mark_notifications_seen":
+{ Args: { "until": string }; Returns: undefined
+                           },
 "my_blocks":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"id": string,"username": string
             }[]
                            },
+"send_pet_emails":
+{ Args: { "endpoint"?: string }; Returns: undefined
+                           },
 "send_report_email":
 { Args: { "endpoint"?: string }; Returns: undefined
+                           },
+"set_pet_emails":
+{ Args: { "enabled": boolean }; Returns: undefined
+                           },
+"turn_off_pet_emails":
+{ Args: { "link": string }; Returns: boolean
                            }
           }
           Enums: {

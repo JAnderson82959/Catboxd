@@ -20,7 +20,7 @@ export default function Privacy() {
         <p>What you type in or upload. When you add a photo through the site, details hidden in the file, such as where it was taken, are removed before it is sent.</p>
         <p>The companies that run the site for us also record technical details when you visit, such as your IP address and browser.</p>
         <h2>What we use it for</h2>
-        <p>Running Catboxd, keeping it safe, and sending emails about your account.</p>
+        <p>Running Catboxd, keeping it safe, and sending emails about your account and, if you turn them on, your pets.</p>
         <h2>Cookies</h2>
         <p>We only use cookies to log you in and keep you logged in.</p>
         <h2>Deleting your information</h2>

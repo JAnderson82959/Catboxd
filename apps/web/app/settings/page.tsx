@@ -4,7 +4,8 @@ import { Danger } from "@/components/danger";
 import { Field, Form } from "@/components/form";
 import { Header, Heading } from "@/components/ui";
 import { logOut } from "@/lib/auth-actions";
-import { getBlocked, getEmail, requireViewer } from "@/lib/data";
+import { getBlocked, getEmail, requireViewer, wantsPetEmails } from "@/lib/data";
+import { savePetEmails } from "@/lib/notification-actions";
 import { unblockPerson } from "@/lib/safety-actions";
 import { changeEmail, changePassword, deleteAccount, logOutEverywhere, saveProfile } from "@/lib/settings-actions";
 import styles from "../pages.module.css";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function Settings() {
   const viewer = await requireViewer("/settings");
-  const [email, blocked] = await Promise.all([getEmail(), getBlocked()]);
+  const [email, blocked, petEmails] = await Promise.all([getEmail(), getBlocked(), wantsPetEmails()]);
   const currentPassword = { type: "password", autoComplete: "current-password", required: true } as const;
   return (
     <>
@@ -29,6 +30,12 @@ export default async function Settings() {
               hint="If you change this, links to your old profile address stop working."
             />
             <Field name="bio" label="Bio" type="multiline" defaultValue={viewer.bio} maxLength={LIMITS.bio} hint={`Up to ${LIMITS.bio} characters.`} />
+          </Form>
+        </section>
+        <section className="section">
+          <Heading>Notifications</Heading>
+          <Form action={savePetEmails} button="Save">
+            <label className="choice"><input type="checkbox" name="emails" defaultChecked={petEmails} />Email me when someone rates or reviews my pets</label>
           </Form>
         </section>
         <section className="section">
