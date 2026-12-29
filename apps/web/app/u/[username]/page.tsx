@@ -50,6 +50,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
           <dl className={styles.stats}>
             <div><dt className="muted">Pets met</dt><dd>{stats.animals}</dd></div>
             <div><dt className="muted">Reviews</dt><dd>{stats.reviews}</dd></div>
+            <div><dt className="muted">{isViewer ? <Link href="/followers" className="underline">Followers</Link> : "Followers"}</dt><dd>{stats.followers}</dd></div>
           </dl>
         </div>
         <div className="columns">
@@ -82,7 +83,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                           <span className={styles.tiny} aria-hidden><Poster animal={m.animal} /></span>
                           <span className={styles.what}>
                             <span className={styles.serif}>{m.animal.name}</span>
-                            {m.isReview && <span className={`muted ${styles.note}`}>{m.review || "Photo"}</span>}
+                            {m.isReview && <span className={`muted ${styles.note}`}>{m.review || (m.photo ? "Photo" : m.tags.join(", "))}</span>}
                           </span>
                           <Stars value={m.rating} />
                         </Link>

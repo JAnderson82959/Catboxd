@@ -137,18 +137,31 @@ export function safePath(path: unknown): string {
   return typeof path === "string" && /^\/(?![/\\])[^\\\s]*$/.test(path) ? path : "/";
 }
 
+/** The database enforces these too. See 0013_tags_and_followers.sql. */
+export const MAX_TAGS = 10;
+export const MAX_TAG = 30;
+/** Splits what someone typed at the commas. "#Lap cat, lap  cat" is one tag, "lap cat". */
+export function parseTags(raw: string | undefined): string[] {
+  const tags = (raw ?? "").split(",").map((t) => t.replace(/[\s\p{Cc}]+/gu, " ").replace(/^[\s#]+/, "").trim().toLowerCase());
+  return [...new Set(tags.filter(Boolean))];
+}
+
 export interface MeetingInput {
   rating: number;
   review: string;
+  tags: string[];
 }
 export function parseMeeting(raw: Raw): Result<MeetingInput, keyof MeetingInput> {
   const errors: Errors<keyof MeetingInput> = {};
   const rating = Number(raw.rating);
   const review = clean(raw.review);
+  const tags = parseTags(raw.tags);
   if (!isValidRating(rating)) errors.rating = "Choose a rating from half a star to five stars.";
   if (review.length > LIMITS.review) errors.review = tooLong(LIMITS.review);
+  if (tags.length > MAX_TAGS) errors.tags = `Use up to ${MAX_TAGS} tags.`;
+  else if (tags.some((t) => t.length > MAX_TAG)) errors.tags = `Each tag can be up to ${MAX_TAG} characters. Separate them with commas.`;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, value: { rating, review } };
+  return { ok: true, value: { rating, review, tags } };
 }
 
 /**

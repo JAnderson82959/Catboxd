@@ -182,6 +182,20 @@ test("a gallery takes the owner's photos and picked ones, and never too many at 
   assert.equal((await visitor.from("gallery_photos").select("id").eq("animal_id", theirs)).data!.length, 11);
 });
 
+test("followers and tags can be read the way the website reads them", async () => {
+  assert.ifError((await ben.client.from("follows").insert({ follower_id: ben.id, followed_id: cat.id })).error);
+  const news = await cat.client.from("new_followers").select("is_new, person:profiles!follows_follower_id_fkey!inner(id)");
+  assert.ifError(news.error);
+  assert.deepEqual(news.data, [{ is_new: true, person: { id: ben.id } }]);
+  assert.equal((await ann.client.from("follows").select("follower_id").eq("followed_id", cat.id)).data!.length, 0);
+  assert.ok((await visitor.from("follows").select("follower_id")).error);
+  assert.equal((await visitor.rpc("follower_count", { person: cat.id })).data, 1);
+  const tag = `it's {"odd"} \\ ${run}`;
+  assert.ifError((await ben.client.from("meetings").insert({ user_id: ben.id, animal_id: pet, met_on: day(), rating: 3, tags: [tag] })).error);
+  const found = await visitor.from("meetings").select("animal_id").contains("tags", `{${JSON.stringify(tag)}}`);
+  assert.deepEqual(found.data, [{ animal_id: pet }]);
+});
+
 test("changing a password needs the current one, unless a reset link was used", async () => {
   const dee = await join("dee");
   const next = `new-${crypto.randomUUID()}`;

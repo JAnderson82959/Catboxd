@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, roundToHalf, safePath, slugify, timeAgo } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, slugify, timeAgo } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -31,6 +31,15 @@ test("meetings need a valid rating, and are dated today on the person's own cloc
   assert.ok(!parseMeeting({ rating: "0" }).ok);
   for (const near of ["2026-12-27", "2026-12-28", "2026-12-29"]) assert.equal(entryDate(near, now), near);
   for (const far of ["2026-12-26", "2027-01-05", "yesterday", "", undefined]) assert.equal(entryDate(far, now), "2026-12-28");
+});
+
+test("tags are split at commas and tidied", () => {
+  assert.deepEqual(parseTags(" #Lap cat, lap   cat,,Très Doux , ##loud,"), ["lap cat", "très doux", "loud"]);
+  assert.deepEqual([undefined, "", " , #, "].map(parseTags), [[], [], []]);
+  const tagged = (tags: string) => parseMeeting({ rating: "4", tags });
+  const ten = Array.from({ length: 10 }, (_, n) => `t${n}`).join();
+  assert.ok(tagged(ten).ok && tagged("a".repeat(30)).ok);
+  assert.ok(!tagged(ten + ",more").ok && !tagged("a".repeat(31)).ok);
 });
 
 test("sign-up needs a tidy username, an email and a decent password", () => {

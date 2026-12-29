@@ -193,14 +193,14 @@ isOneToOne: false
                   ]
                 },"meetings": {
                   Row: {
-                    "animal_id": string,"created_at": string,"gallery_ok": boolean,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"gallery_ok": boolean,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"tags": (string)[],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "animal_id": string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"user_id": string
+                    "animal_id": string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on": string,"photo_path"?: string | null,"rating": number,"review"?: string,"tags"?: (string)[],"user_id": string
                   }
                   Update: {
-                    "animal_id"?: string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"user_id"?: string
+                    "animal_id"?: string,"created_at"?: string,"gallery_ok"?: boolean,"id"?: string,"is_review"?: never,"met_on"?: string,"photo_path"?: string | null,"rating"?: number,"review"?: string,"tags"?: (string)[],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -352,7 +352,7 @@ isOneToOne: false
                   ]
                 },"latest_ratings": {
                   Row: {
-                    "animal_id": string,"created_at": string,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"user_id": string
+                    "animal_id": string,"created_at": string,"id": string,"is_review": boolean,"met_on": string,"photo_path": string | null,"rating": number,"review": string,"tags": (string)[],"user_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -371,6 +371,20 @@ isOneToOne: false
     },{
       foreignKeyName: "meetings_user_id_fkey"
       columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"new_followers": {
+                  Row: {
+                    "created_at": string,"follower_id": string,"is_new": boolean | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "follows_follower_id_fkey"
+      columns: ["follower_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -481,6 +495,9 @@ isOneToOne: false
 "delete_old_reports":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"follower_count":
+{ Args: { "person": string }; Returns: number
+                           },
 "is_blocked":
 { Args: { "other": string }; Returns: boolean
                            },
@@ -503,6 +520,9 @@ isOneToOne: false
                            },
 "turn_off_pet_emails":
 { Args: { "link": string }; Returns: boolean
+                           },
+"valid_tags":
+{ Args: { "tags": (string)[] }; Returns: boolean
                            }
           }
           Enums: {

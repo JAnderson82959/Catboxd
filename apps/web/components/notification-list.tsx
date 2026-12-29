@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Notification } from "@/lib/data";
 import { entryTime } from "@/lib/format";
 import { Stars } from "./stars";
-import { Poster } from "./ui";
+import { Avatar, Poster } from "./ui";
 import styles from "./ui.module.css";
 
 export function NotificationList({ list }: { list: Notification[] }) {
@@ -11,11 +11,11 @@ export function NotificationList({ list }: { list: Notification[] }) {
     <ul>
       {list.map((n) => (
         <li key={n.id}>
-          <Link href={`/animals/${n.animal.slug}`}>
-            <span className={styles.mini}><Poster animal={n.animal} /></span>
+          <Link href={n.entry ? `/animals/${n.entry.animal.slug}` : `/u/${n.person.username}`}>
+            {n.entry ? <span className={styles.mini}><Poster animal={n.entry.animal} /></span> : <Avatar person={n.person} size={42} />}
             <span className={styles.news}>
-              <span><strong>{n.person.name}</strong> {n.reviewed ? "reviewed" : "rated"} <strong>{n.animal.name}</strong></span>
-              <span className="muted"><Stars value={n.rating} />{entryTime(n)}</span>
+              <span><strong>{n.person.name}</strong> {n.entry ? <>{n.entry.reviewed ? "reviewed" : "rated"} <strong>{n.entry.animal.name}</strong></> : "followed you"}</span>
+              <span className="muted">{n.entry && <Stars value={n.entry.rating} />}{entryTime(n)}</span>
             </span>
             {n.isNew && <span className={styles.fresh}>New</span>}
           </Link>

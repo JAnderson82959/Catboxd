@@ -139,7 +139,7 @@ test("blocking hides both people from each other", async () => {
   assert.equal((await as(HANA, "select * from meetings where user_id = $1", [JO])).length, 0);
   assert.equal((await as(JO, "select * from blocks")).length, 0);
   // Follows between them end, and Miso leaves Jo's favorites. Nothing else does.
-  assert.deepEqual(await as(null, "select follower_id, followed_id from follows"), [{ follower_id: HANA, followed_id: PRIYA }]);
+  assert.deepEqual((await db.query("select follower_id, followed_id from follows")).rows, [{ follower_id: HANA, followed_id: PRIYA }]);
   assert.equal((await db.query("select * from favorites where user_id = $1", [JO])).rows.length, 0);
   assert.deepEqual((await as<{ username: string }>(HANA, "select * from my_blocks()")).map((p) => p.username), ["jo_r"]);
   assert.equal((await as(JO, "select * from my_blocks()")).length, 0);
@@ -327,6 +327,43 @@ test("a photo without text is a review, and stars alone are not", async () => {
   await as(PRIYA, "update meetings set review = 'Good cat'");
   assert.deepEqual(await kinds(), [true, true, true]);
   await assert.rejects(as(PRIYA, "update meetings set is_review = true"), /can only be updated to DEFAULT/);
+});
+
+test("tags are short, tidy and on your own entries, and make an entry a review", async () => {
+  const { rate } = await notifying();
+  await rate(PRIYA, 5);
+  const set = (who: string, tags: (string | null)[]) => as(who, "update meetings set tags = $1", [tags]);
+  await set(HANA, ["hacked"]);
+  await set(PRIYA, ["lap cat", "très doux"]);
+  assert.deepEqual(await as(null, "select tags, is_review from latest_ratings"), [{ tags: ["lap cat", "très doux"], is_review: true }]);
+  for (const bad of [[""], [" a"], ["a,b"], ["a\nb"], ["a", "a"], ["a".repeat(31)], [null], Array.from({ length: 11 }, (_, n) => `t${n}`)]) {
+    await assert.rejects(set(PRIYA, bad), /check constraint/, JSON.stringify(bad));
+  }
+  // What is reported keeps them, even if they are changed afterwards.
+  await db.exec("delete from reports");
+  await as(HANA, "insert into reports (reporter_id, meeting_id, reason) select $1, id, 'Rude tag' from meetings", [HANA]);
+  await set(PRIYA, []);
+  assert.deepEqual((await db.query("select review from report_queue")).rows, [{ review: "\nTags: lap cat, très doux" }]);
+  assert.equal((await as<{ is_review: boolean }>(null, "select is_review from latest_ratings"))[0].is_review, false);
+});
+
+test("you are told who follows you, until they stop", async () => {
+  await notifying();
+  await db.exec("delete from follows");
+  await as(PRIYA, "insert into follows (follower_id, followed_id) values ($1, $2)", [PRIYA, HANA]);
+  const list = (who: string) => as<{ follower_id: string; is_new: boolean }>(who, "select follower_id, is_new from new_followers");
+  assert.deepEqual(await list(HANA), [{ follower_id: PRIYA, is_new: true }]);
+  assert.equal((await list(PRIYA)).length, 0);
+  await denied(as(null, "select * from new_followers"));
+  // The two people in it see a follow. Everyone sees the number.
+  const seen = async (who: string) => (await as(who, "select * from follows")).length;
+  assert.deepEqual([await seen(HANA), await seen(PRIYA), await seen(JO)], [1, 1, 0]);
+  await denied(as(null, "select * from follows"));
+  for (const who of [JO, null]) assert.deepEqual(await as(who, "select follower_count($1) as n", [HANA]), [{ n: 1 }]);
+  await as(HANA, "select mark_notifications_seen(now())");
+  assert.deepEqual(await list(HANA), [{ follower_id: PRIYA, is_new: false }]);
+  await as(PRIYA, "delete from follows");
+  assert.equal((await list(HANA)).length, 0);
 });
 
 test("notification settings are private", async () => {

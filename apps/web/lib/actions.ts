@@ -84,7 +84,7 @@ function readForm<T, K extends string>(parsed: Result<T, K>, form: FormData) {
 const readAnimal = (form: FormData) =>
   readForm(parseAnimal({ name: text(form, "name"), looks: text(form, "looks"), about: text(form, "about") }), form);
 const readMeeting = (form: FormData) =>
-  readForm(parseMeeting({ rating: text(form, "rating"), review: text(form, "review") }), form);
+  readForm(parseMeeting({ rating: text(form, "rating"), review: text(form, "review"), tags: text(form, "tags") }), form);
 
 export async function addAnimal(_: AnimalFormState, form: FormData): Promise<AnimalFormState> {
   const { viewer, client } = await signedIn();

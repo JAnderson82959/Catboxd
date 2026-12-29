@@ -100,6 +100,16 @@ export function ReviewPhoto({ review: { photo, animal, person } }: { review: Mee
   return <img src={photo} alt={`${animal.name}, photographed by ${person.name}`} className={styles.reviewPhoto} />;
 }
 
+/** Each one leads to other pets with the same tag. */
+export function Tags({ tags }: { tags: string[] }) {
+  if (!tags.length) return null;
+  return (
+    <ul className={styles.tags} aria-label="Tags">
+      {tags.map((t) => <li key={t}><Link href={`/search?q=${encodeURIComponent(t)}`}>{t}</Link></li>)}
+    </ul>
+  );
+}
+
 export function RatingsChart({ counts }: { counts: number[] }) {
   const max = Math.max(...counts, 1);
   const total = counts.reduce((a, b) => a + b, 0);

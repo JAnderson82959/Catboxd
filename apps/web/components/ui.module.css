@@ -48,6 +48,8 @@
 .poster img { width: 100%; height: 100%; object-fit: cover; }
 .blank { position: absolute; inset: 35% 28% auto; color: var(--control-line); }
 
+.tags { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 4px; }
+.tags a { display: block; padding: 5px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); color: var(--text-soft); font-size: .9375rem; overflow-wrap: anywhere; }
 .reviewPhoto { align-self: flex-start; max-height: 280px; border-radius: 4px; }
 
 .stars { display: block; width: var(--width); height: auto; flex: none; }

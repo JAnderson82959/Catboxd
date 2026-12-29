@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Gallery } from "@/components/gallery";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
-import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart, ReviewPhoto } from "@/components/ui";
+import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart, ReviewPhoto, Tags } from "@/components/ui";
 import { toggleFavorite } from "@/lib/actions";
 import { getAnimal, type FriendRating } from "@/lib/data";
 import { plural, shortDate } from "@/lib/format";
@@ -73,6 +73,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
                   </div>
                   {m.review && <p className="review">{m.review}</p>}
                   <ReviewPhoto review={m} />
+                  <Tags tags={m.tags} />
                   <div className={styles.row}>
                     <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
                     {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}

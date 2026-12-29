@@ -50,7 +50,9 @@
 .person > div { flex: 1 1 280px; min-width: 0; }
 .bio { margin-top: 6px; color: var(--text-soft); font: italic 400 1.1875rem/1.5 var(--serif); }
 .stats { display: flex; text-align: center; }
-.stats div { display: flex; flex-direction: column-reverse; padding-inline: 20px; border-left: 1px solid var(--line); }
+/* A link in the label covers the number too. */
+.stats a::after { content: ""; position: absolute; inset: 0; }
+.stats div { position: relative; display: flex; flex-direction: column-reverse; padding-inline: 20px; border-left: 1px solid var(--line); }
 .stats dd { font: 600 2rem/1.1 var(--serif); }
 .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(130px, 21%), 1fr)); gap: 14px; }
 .month { display: flex; flex-wrap: wrap; gap: 4px 20px; }

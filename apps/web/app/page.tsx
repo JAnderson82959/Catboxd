@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
-import { Avatar, Header, Heading, Poster, ReviewPhoto } from "@/components/ui";
+import { Avatar, Header, Heading, Poster, ReviewPhoto, Tags } from "@/components/ui";
 import { getFeed, getViewer } from "@/lib/data";
 import { entryTime, plural } from "@/lib/format";
 import styles from "./pages.module.css";
@@ -44,6 +44,7 @@ export default async function Feed() {
                   </div>
                   {m.review && <p className="review">{m.review}</p>}
                   <ReviewPhoto review={m} />
+                  <Tags tags={m.tags} />
                   <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
                 </div>
               </article>

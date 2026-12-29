@@ -40,6 +40,14 @@ export function LogForm({ animalId, rating: initial, poster, meeting }: { animal
         <textarea id="review" name="review" maxLength={LIMITS.review} defaultValue={meeting?.review} className="input" />
         {errors.review && <p className="error" role="alert">{errors.review}</p>}
       </div>
+      <div className="field">
+        <label htmlFor="tags">Tags</label>
+        <input
+          id="tags" name="tags" type="text" autoComplete="off" className="input" defaultValue={meeting?.tags.join(", ")}
+          aria-invalid={errors.tags ? true : undefined} aria-describedby="tags-note"
+        />
+        {errors.tags ? <p id="tags-note" className="error" role="alert">{errors.tags}</p> : <p id="tags-note" className="muted">Separate tags with commas.</p>}
+      </div>
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
       <button className="button" disabled={pending} style={{ minHeight: 52, fontSize: "1.125rem" }}>{pending ? "Saving" : meeting ? "Save changes" : "Save to diary"}</button>
     </form>

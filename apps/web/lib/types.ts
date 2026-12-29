@@ -22,7 +22,8 @@ export interface Meeting {
   createdAt: string;
   rating: number;
   review: string;
-  /** It has text, a photo, or both. Otherwise it is only a rating. */
+  tags: string[];
+  /** It has text, a photo or tags. Otherwise it is only a rating. */
   isReview: boolean;
   photo: string | null;
 }

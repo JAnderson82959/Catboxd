@@ -24,13 +24,13 @@ const PERSON = "id, username, display_name, bio";
 const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
 const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
 const MEETING =
-  `id, user_id, animal_id, met_on, created_at, rating, review, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
+  `id, user_id, animal_id, met_on, created_at, rating, review, tags, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
 
 interface PersonRow { id: string; username: string; display_name: string; bio: string }
 // Columns of a view are always typed as possibly null.
 type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
 interface MeetingRow {
-  id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; is_review: boolean | null; photo_path: unknown;
+  id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; tags: string[] | null; is_review: boolean | null; photo_path: unknown;
   person: PersonRow; animal: AnimalRow; likes: { count: number }[];
 }
 
@@ -82,6 +82,7 @@ async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
     createdAt: m.created_at,
     rating: m.rating,
     review: m.review,
+    tags: m.tags ?? [],
     isReview: m.is_review ?? false,
     photo: photoUrl(m.photo_path),
     person: toPerson(m.person),
@@ -144,13 +145,37 @@ export async function getFeed() {
 /** A pattern for names containing this text, taking any symbols in it literally. */
 const contains = (q: string) => `%${q.slice(0, 40).replace(/[\\%_]/g, "\\$&")}%`;
 
-export async function searchPeople(q: string): Promise<{ person: Person; following: boolean; isViewer: boolean }[]> {
+export interface PersonToFollow {
+  person: Person;
+  following: boolean;
+  isViewer: boolean;
+}
+export async function searchPeople(q: string): Promise<PersonToFollow[]> {
   const [client, viewer, friends] = [await db(), await getUserId(), new Set(await followedIds())];
   // Quoted, so commas and brackets in the search cannot change the filter.
   const pattern = `"${contains(q.replace(/^@/, "")).replace(/["\\]/g, "\\$&")}"`;
   const rows = must(await client.from("profiles").select(PERSON)
     .or(`username.ilike.${pattern},display_name.ilike.${pattern}`).order("username").limit(20));
   return rows.map((p) => ({ person: toPerson(p), following: friends.has(p.id), isViewer: p.id === viewer }));
+}
+
+/** Who follows the viewer, newest first. Nobody can see this about anyone else. */
+export async function getFollowers(): Promise<PersonToFollow[]> {
+  const [client, viewer, friends] = [await db(), await getUserId(), new Set(await followedIds())];
+  if (!viewer) return [];
+  const rows = must(await client.from("follows").select(`person:profiles!follows_follower_id_fkey!inner(${PERSON})` as const)
+    .eq("followed_id", viewer).order("created_at", { ascending: false }).limit(500));
+  return rows.map(({ person: p }) => ({ person: toPerson(p), following: friends.has(p.id), isViewer: false }));
+}
+
+/** Pets that anyone has given this tag. */
+export async function listTagged(tag: string | undefined): Promise<AnimalCard[]> {
+  if (!tag) return [];
+  const client = await db();
+  const tagged = must(await client.from("meetings").select("animal_id").contains("tags", `{${JSON.stringify(tag)}}`).limit(500));
+  if (!tagged.length) return [];
+  return must(await client.from("animal_cards").select(CARD).in("id", [...new Set(tagged.map((t) => t.animal_id))])
+    .order("ratings", { ascending: false }).order("name").order("id").limit(20)).map(toCard);
 }
 
 export interface AnimalFilters {
@@ -258,29 +283,47 @@ export const getAnimal = cache(async (slug: string) => {
 export interface Notification {
   id: string;
   person: Person;
-  animal: Animal;
-  rating: number;
-  reviewed: boolean;
+  /** Null when the news is that this person follows the viewer. */
+  entry: { animal: Animal; rating: number; reviewed: boolean } | null;
+  /** The date to show once it is more than a week old. */
   metOn: string;
   /** Kept as the database wrote it. A Date would round it. */
   createdAt: string;
   isNew: boolean;
 }
-/** Other people's entries for the viewer's pets, newest first. */
+const NOTIFICATIONS = 50;
+/** Other people's entries for the viewer's pets, and new followers, newest first. */
 export async function getNotifications(): Promise<Notification[]> {
-  const rows = must(await (await db()).from("notifications")
+  const client = await db();
+  const [entries, followers] = await Promise.all([client.from("notifications")
     .select(`id, rating, is_review, met_on, created_at, is_new, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL})` as const)
-    .order("created_at", { ascending: false }).limit(50));
-  return rows.map((n) => ({
-    id: n.id, person: toPerson(n.person), animal: toAnimal(n.animal), rating: n.rating,
-    reviewed: n.is_review ?? false, metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
-  }));
+    .order("created_at", { ascending: false }).limit(NOTIFICATIONS),
+  client.from("new_followers")
+    .select(`created_at, is_new, person:profiles!follows_follower_id_fkey!inner(${PERSON})` as const)
+    .order("created_at", { ascending: false }).limit(NOTIFICATIONS)]);
+  const list: Notification[] = [
+    ...must(entries).map((n) => ({
+      id: n.id, person: toPerson(n.person), entry: { animal: toAnimal(n.animal), rating: n.rating, reviewed: n.is_review ?? false },
+      metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
+    })),
+    ...must(followers).map((f) => ({
+      id: f.person.id, person: toPerson(f.person), entry: null,
+      metOn: f.created_at.slice(0, 10), createdAt: f.created_at, isNew: f.is_new ?? false,
+    })),
+  ];
+  // The database writes these so that they sort as text, to the microsecond.
+  return list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, NOTIFICATIONS);
 }
 export async function countNewNotifications(): Promise<number> {
   if (!(await getUserId())) return 0;
-  const result = await (await db()).from("notifications").select("id", { count: "exact", head: true }).eq("is_new", true);
-  must(result);
-  return result.count ?? 0;
+  const client = await db();
+  const [entries, followers] = await Promise.all([
+    client.from("notifications").select("id", { count: "exact", head: true }).eq("is_new", true),
+    client.from("new_followers").select("follower_id, person:profiles!follows_follower_id_fkey!inner(id)", { count: "exact", head: true }).eq("is_new", true),
+  ]);
+  must(entries);
+  must(followers);
+  return (entries.count ?? 0) + (followers.count ?? 0);
 }
 export async function wantsPetEmails(): Promise<boolean> {
   const viewer = await getUserId();
@@ -328,13 +371,14 @@ export const getProfile = cache(async (username: string) => {
   if (!row) return null;
   const person = toPerson(row);
   const isViewer = person.id === viewer;
-  const [meetings, pets, favorites, follow, mine] = await Promise.all([
+  const [meetings, pets, favorites, follow, mine, followers] = await Promise.all([
     client.from("meetings").select(MEETING).eq("user_id", person.id)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }),
     client.from("animals").select(ANIMAL).eq("owner_id", person.id).order("name"),
     client.from("favorites").select(`position, animal:animals!inner(${ANIMAL})`).eq("user_id", person.id).order("position"),
     viewer ? client.from("follows").select("followed_id").eq("follower_id", viewer).eq("followed_id", person.id) : null,
     viewer && !isViewer ? client.from("latest_ratings").select("animal_id, rating").eq("user_id", viewer) : null,
+    client.rpc("follower_count", { person: person.id }),
   ]);
   const diary = await toMeetingCards(must(meetings));
   // One entry per animal, using the latest meeting with each.
@@ -350,6 +394,7 @@ export const getProfile = cache(async (username: string) => {
     stats: {
       animals: met.length,
       reviews: diary.filter((m) => m.isReview).length,
+      followers: must(followers),
     },
     favorites: must(favorites).map((f) => toAnimal(f.animal)),
     diary,
