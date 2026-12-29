@@ -31,40 +31,38 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
       <Header />
       <main className={`wrap ${styles.animal}`} style={backdrop ? { paddingTop: 174 } : undefined}>
         <div className={styles.animalPoster}><Poster animal={animal} /></div>
-        <div className={styles.animalMain}>
-          <div className={styles.intro}>
-            <h1>{animal.name}</h1>
-            <p className="soft">
-              {animal.looks && `${animal.looks}. `}
-              Lives with <Link href={`/u/${animal.owner.username}`} style={{ textDecoration: "underline", fontWeight: 600 }}>{isOwner ? "you" : animal.owner.name}</Link>
-            </p>
-            {isOwner && <div><Link href={`/animals/${animal.slug}/edit`} className="button quiet">Edit</Link></div>}
-            {animal.about && <p className={styles.about}>{animal.about}</p>}
-          </div>
-          <section className="section">
-            <Heading>Reviews</Heading>
-            {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
-            {reviews.map((m) => (
-              <article key={m.id} className={styles.article} style={{ gap: 14 }}>
-                <Avatar person={m.person} size={40} />
-                <div>
-                  <div className={styles.row}>
-                    <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
-                    <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
-                  </div>
-                  <p className="review">{m.review}</p>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {m.photo && <img src={m.photo} alt={`${animal.name}, photographed by ${m.person.name}`} style={{ maxHeight: 280, borderRadius: 4, alignSelf: "flex-start" }} />}
-                  <div className={styles.row}>
-                    <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
-                    {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
-                    {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </section>
+        <div className={styles.intro}>
+          <h1>{animal.name}</h1>
+          <p className="soft">
+            {animal.looks && `${animal.looks}. `}
+            Lives with <Link href={`/u/${animal.owner.username}`} style={{ textDecoration: "underline", fontWeight: 600 }}>{isOwner ? "you" : animal.owner.name}</Link>
+          </p>
+          {isOwner && <div><Link href={`/animals/${animal.slug}/edit`} className="button quiet">Edit</Link></div>}
+          {animal.about && <p className={styles.about}>{animal.about}</p>}
         </div>
+        <section className={`section ${styles.animalReviews}`}>
+          <Heading>Reviews</Heading>
+          {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
+          {reviews.map((m) => (
+            <article key={m.id} className={styles.article} style={{ gap: 14 }}>
+              <Avatar person={m.person} size={40} />
+              <div>
+                <div className={styles.row}>
+                  <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
+                  <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
+                </div>
+                <p className="review">{m.review}</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {m.photo && <img src={m.photo} alt={`${animal.name}, photographed by ${m.person.name}`} style={{ maxHeight: 280, borderRadius: 4, alignSelf: "flex-start" }} />}
+                <div className={styles.row}>
+                  <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
+                  {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
+                  {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
         <aside className={styles.animalSide}>
           <div className={`panel ${styles.rate}`}>
             <h2>Rate {animal.name}</h2>
@@ -88,8 +86,8 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
               </div>
             )}
           </section>
-          {signedIn && !isOwner && <p><Link href={`/report?kind=pet&id=${animal.id}`} className={`muted ${styles.edit}`}>Report this page</Link></p>}
         </aside>
+        {signedIn && !isOwner && <p className={styles.animalReport}><Link href={`/report?kind=pet&id=${animal.id}`} className={`muted ${styles.edit}`}>Report this page</Link></p>}
       </main>
     </div>
   );
