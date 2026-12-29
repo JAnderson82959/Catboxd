@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
-import { RatePanel } from "@/components/rating";
 import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFavorite } from "@/lib/actions";
 import { getAnimal } from "@/lib/data";
@@ -18,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/animals/[slug]">)
 export default async function AnimalPage({ params }: PageProps<"/animals/[slug]">) {
   const found = await getAnimal((await params).slug);
   if (!found) notFound();
-  const { animal, isOwner, reviews, histogram, favorite, favoritesFull, viewerRating, signedIn, viewerId } = found;
+  const { animal, isOwner, reviews, histogram, favorite, favoritesFull, signedIn, viewerId } = found;
   const photo = animal.photo?.endsWith(".svg") ? null : animal.photo;
   const backdrop = animal.backdrop ?? photo;
   return (
@@ -69,7 +68,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
         <aside className={styles.animalSide}>
           <div className={`panel ${styles.rate}`}>
             <h2>Rate {animal.name}</h2>
-            <RatePanel key={viewerRating} slug={animal.slug} initial={viewerRating} />
+            <Link href={`/animals/${animal.slug}/log`} className="button" style={{ width: "100%" }}>{signedIn ? "Log or review" : "Log in to review"}</Link>
             {signedIn && (
               <form action={toggleFavorite.bind(null, animal.id)} style={{ width: "100%" }}>
                 <button className="button quiet" aria-pressed={favorite} disabled={favoritesFull && !favorite} style={{ width: "100%" }}>

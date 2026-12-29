@@ -93,5 +93,5 @@ export async function logOut() {
   // Only this device. Other places the person is logged in stay logged in.
   await (await db()).auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");
-  redirect("/signup");
+  redirect("/");
 }

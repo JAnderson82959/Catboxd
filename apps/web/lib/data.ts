@@ -111,17 +111,20 @@ async function followedIds(): Promise<string[]> {
   return must(await (await db()).from("follows").select("followed_id").eq("follower_id", viewer)).map((f) => f.followed_id);
 }
 
+/** The home page: what friends have been up to, or everyone for people who are not logged in. */
 export async function getFeed() {
   const [client, viewer, friends] = [await db(), await getUserId(), await followedIds()];
-  const fromFriends = () =>
-    client.from("meetings").select(MEETING).in("user_id", friends)
+  const latest = () => {
+    const query = client.from("meetings").select(MEETING);
+    return (viewer ? query.in("user_id", friends) : query)
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(5);
+  };
   const week = () => client.from("animal_cards").select(`${ANIMAL}, people_this_week`);
   const [recent, reviews, popular, pets] = await Promise.all([
-    fromFriends(),
-    fromFriends().neq("review", ""),
+    latest(),
+    latest().neq("review", ""),
     week().gt("people_this_week", 0).order("people_this_week", { ascending: false }).order("name").limit(4),
-    week().eq("owner_id", viewer ?? "").order("name"),
+    viewer ? week().eq("owner_id", viewer).order("name") : null,
   ]);
   const counted = (rows: (AnimalRow & { people_this_week: number | null })[]) =>
     rows.map((a) => ({ animal: toAnimal(a), count: a.people_this_week ?? 0 }));
@@ -129,7 +132,7 @@ export async function getFeed() {
     recent: await toMeetingCards(must(recent)),
     reviews: await toMeetingCards(must(reviews)),
     popular: counted(must(popular)),
-    pets: counted(must(pets)),
+    pets: pets ? counted(must(pets)) : [],
   };
 }
 
@@ -182,11 +185,10 @@ export const getAnimal = cache(async (slug: string) => {
   const row = must(await client.from("animal_cards").select(CARD).eq("slug", slug).limit(1))[0];
   if (!row) return null;
   const animal = toCard(row);
-  const [reviews, counts, rating, favorites] = await Promise.all([
+  const [reviews, counts, favorites] = await Promise.all([
     client.from("meetings").select(MEETING).eq("animal_id", animal.id).neq("review", "")
       .order("met_on", { ascending: false }).order("created_at", { ascending: false }).limit(50),
     client.from("rating_counts").select("rating, people").eq("animal_id", animal.id),
-    viewer ? client.from("latest_ratings").select("rating").eq("animal_id", animal.id).eq("user_id", viewer) : null,
     viewer ? client.from("favorites").select("animal_id").eq("user_id", viewer) : null,
   ]);
   const buckets = new Array<number>(10).fill(0);
@@ -201,7 +203,6 @@ export const getAnimal = cache(async (slug: string) => {
     histogram: buckets,
     favorite: mine.some((f) => f.animal_id === animal.id),
     favoritesFull: mine.length >= MAX_FAVORITES,
-    viewerRating: (rating && must(rating)[0]?.rating) ?? 0,
   };
 });
 

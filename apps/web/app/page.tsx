@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { LikeButton } from "@/components/like";
 import { Stars } from "@/components/stars";
 import { Avatar, Header, Heading, Poster } from "@/components/ui";
@@ -8,15 +7,23 @@ import { plural, relativeDay } from "@/lib/format";
 import styles from "./pages.module.css";
 
 export default async function Feed() {
-  if (!(await getViewer())) redirect("/signup");
+  const viewer = await getViewer();
   const { recent, reviews, popular, pets } = await getFeed();
   return (
     <>
       <Header />
       <main className="wrap page">
+        {!viewer && (
+          <section className={styles.welcome}>
+            <h1>Rate every cat you meet</h1>
+            <p className="soft">Dogs too. Keep a diary, follow your friends, and let people rate your own.</p>
+            <div><Link href="/signup" className="button">Create an account</Link></div>
+          </section>
+        )}
         <section className="section">
-          <Heading as="h1" link={{ href: "/animals", label: "All pets" }}>New from friends</Heading>
-          {recent.length === 0 && <p className="soft">Follow a few people and the pets they meet will show up here. <Link href="/search" className="underline">Find friends</Link></p>}
+          <Heading as={viewer ? "h1" : "h2"} link={{ href: "/animals", label: "All pets" }}>{viewer ? "New from friends" : "Recently met"}</Heading>
+          {!viewer && recent.length === 0 && <p className="soft">Nobody has met any pets yet.</p>}
+          {viewer && recent.length === 0 && <p className="soft">Follow a few people and the pets they meet will show up here. <Link href="/search" className="underline">Find friends</Link></p>}
           <ul className={styles.recent}>
             {recent.map((m) => (
               <li key={m.id}>
@@ -31,7 +38,8 @@ export default async function Feed() {
         </section>
         <div className="columns">
           <section className="section">
-            <Heading>Reviews from friends</Heading>
+            <Heading>{viewer ? "Reviews from friends" : "Recent reviews"}</Heading>
+            {!viewer && reviews.length === 0 && <p className="soft">No reviews yet.</p>}
             {reviews.map((m) => (
               <article key={m.id} className={styles.article}>
                 <Link href={`/animals/${m.animal.slug}`} className={styles.thumb} tabIndex={-1} aria-hidden><Poster animal={m.animal} /></Link>
@@ -55,7 +63,7 @@ export default async function Feed() {
                 ))}
               </div>
             </section>
-            <section className="section">
+            {viewer && <section className="section">
               <Heading link={{ href: "/animals/new", label: "Add a pet" }}>Your pets</Heading>
               {pets.length === 0 && <p className="soft">You have not added any pets.</p>}
               {pets.map(({ animal, count }) => (
@@ -64,7 +72,7 @@ export default async function Feed() {
                   <span><span className={styles.serif}>{animal.name}</span><br /><span className="muted">{plural(count, "rating")} this week</span></span>
                 </Link>
               ))}
-            </section>
+            </section>}
           </aside>
         </div>
       </main>

@@ -77,10 +77,12 @@
 .danger[open] summary { margin-bottom: 8px; }
 .centre { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
-.signup { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 72px; min-height: 100vh; padding-block: 48px; }
+.signup { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 72px; min-height: calc(100vh - 76px); padding-block: 24px 48px; }
 .signup > section { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .signup > main { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
-.signup h1 { font-size: clamp(2.25rem, 4.6vw, 3.25rem); font-weight: 600; }
+.welcome { display: flex; flex-direction: column; gap: 14px; padding-block: 12px; }
+.welcome p { max-width: 40ch; font-size: 1.1875rem; }
+.welcome h1, .signup h1 { font-size: clamp(2.25rem, 4.6vw, 3.25rem); font-weight: 600; }
 .signup .section { gap: 18px; }
 .wall { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .logTop > :last-child > label { flex: 1; }
