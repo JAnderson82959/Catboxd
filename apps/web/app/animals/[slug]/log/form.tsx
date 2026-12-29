@@ -18,6 +18,7 @@ const today = () => {
 export function LogForm({ animalId, rating: initial, poster, meeting }: { animalId: string; rating: number; poster: ReactNode; meeting?: Meeting }) {
   const [{ errors }, action, pending] = useActionState(meeting ? updateMeeting.bind(null, meeting.id) : logMeeting.bind(null, animalId), { errors: {} });
   const [rating, setRating] = useState(initial);
+  const [length, setLength] = useState(meeting?.review.length ?? 0);
   return (
     // Submitted by hand because React clears a form after its action runs,
     // which would wipe someone's review when there is a mistake to fix.
@@ -37,8 +38,11 @@ export function LogForm({ animalId, rating: initial, poster, meeting }: { animal
       </div>
       <div className="field">
         <label htmlFor="review">Your review</label>
-        <textarea id="review" name="review" maxLength={LIMITS.review} defaultValue={meeting?.review} className="input" />
-        {errors.review && <p className="error" role="alert">{errors.review}</p>}
+        <textarea
+          id="review" name="review" maxLength={LIMITS.review} defaultValue={meeting?.review} className="input"
+          onChange={(e) => setLength(e.target.value.length)} aria-invalid={length > LIMITS.review || undefined} aria-describedby="review-note"
+        />
+        <p id="review-note" className={length > LIMITS.review ? "error" : "muted"}>{length} of {LIMITS.review} characters</p>
       </div>
       <div className="field">
         <label htmlFor="tags">Tags</label>

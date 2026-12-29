@@ -5,7 +5,7 @@ export const MAX_RATING = 5;
 /** The database enforces this too. See 0015_smaller_gallery.sql. */
 export const GALLERY_MAX = 6;
 export const MAX_FAVORITES = 3;
-export const LIMITS = { name: 40, looks: 80, about: 400, review: 2000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
+export const LIMITS = { name: 40, looks: 80, about: 400, review: 3000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
 
 export function isValidRating(value: number): boolean {
   return Number.isFinite(value) && value >= 0.5 && value <= MAX_RATING && Number.isInteger(value * 2);
@@ -146,6 +146,15 @@ export function parseTags(raw: string | undefined): string[] {
   return [...new Set(tags.filter(Boolean))];
 }
 
+/** The start of a long review, or null if it is short enough to show whole. */
+export function shorten(review: string, most = 500): string | null {
+  const characters = [...review.trimEnd()];
+  if (characters.length <= most) return null;
+  // Avoid ending partway through a word.
+  const start = characters.slice(0, most).join("");
+  return /\s/.test(characters[most]) ? start.trimEnd() : start.replace(/\s+\S{0,30}$/, "");
+}
+
 export interface MeetingInput {
   rating: number;
   review: string;
@@ -154,7 +163,8 @@ export interface MeetingInput {
 export function parseMeeting(raw: Raw): Result<MeetingInput, keyof MeetingInput> {
   const errors: Errors<keyof MeetingInput> = {};
   const rating = Number(raw.rating);
-  const review = clean(raw.review);
+  // Browsers send a line break as two characters.
+  const review = clean(raw.review).replace(/\r\n/g, "\n");
   const tags = parseTags(raw.tags);
   if (!isValidRating(rating)) errors.rating = "Choose a rating from half a star to five stars.";
   if (review.length > LIMITS.review) errors.review = tooLong(LIMITS.review);

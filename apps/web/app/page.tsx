@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/like";
+import { ReviewText } from "@/components/review-text";
 import { Stars } from "@/components/stars";
 import { Avatar, EntryPoster, Header, Heading, Poster, ReviewPhoto, Tags } from "@/components/ui";
 import { getFeed, getViewer } from "@/lib/data";
@@ -42,7 +43,7 @@ export default async function Feed() {
                   <div className={styles.row}>
                     <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link><Stars value={m.rating} />
                   </div>
-                  {m.review && <p className="review">{m.review}</p>}
+                  <ReviewText text={m.review} />
                   <ReviewPhoto review={m} />
                   <Tags tags={m.tags} />
                   <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />

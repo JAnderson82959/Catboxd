@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, slugify, timeAgo } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, shorten, slugify, timeAgo } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -31,6 +31,21 @@ test("meetings need a valid rating, and are dated today on the person's own cloc
   assert.ok(!parseMeeting({ rating: "0" }).ok);
   for (const near of ["2026-12-27", "2026-12-28", "2026-12-29"]) assert.equal(entryDate(near, now), near);
   for (const far of ["2026-12-26", "2027-01-05", "yesterday", "", undefined]) assert.equal(entryDate(far, now), "2026-12-28");
+});
+
+test("reviews are 3000 characters at most, and long ones are shortened", () => {
+  assert.ok(parseMeeting({ rating: "4", review: "a".repeat(3000) }).ok);
+  assert.ok(!parseMeeting({ rating: "4", review: "a".repeat(3001) }).ok);
+  const lines = parseMeeting({ rating: "4", review: "a".repeat(1499) + "\r\n\r\n" + "b".repeat(1499) });
+  assert.ok(lines.ok && lines.value.review === "a".repeat(1499) + "\n\n" + "b".repeat(1499));
+  for (const whole of ["", "Good cat.", "a".repeat(500), "a".repeat(500) + " \n"]) assert.equal(shorten(whole), null);
+  assert.equal(shorten("a".repeat(501)), "a".repeat(500));
+  // Whole words only: "word " is 5 characters, so 500 ends exactly after the 100th.
+  assert.equal(shorten("word ".repeat(120)), "word ".repeat(100).trimEnd());
+  assert.equal(shorten("extraordinary ".repeat(50)), "extraordinary ".repeat(35).trimEnd());
+  assert.equal(shorten("abcd ".repeat(99) + "abcde fgh"), "abcd ".repeat(99) + "abcde");
+  // An emoji is never cut in half.
+  assert.equal(shorten("🐈".repeat(600)), "🐈".repeat(500));
 });
 
 test("tags are split at commas and tidied", () => {
