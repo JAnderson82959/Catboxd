@@ -7,7 +7,7 @@ const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
   title: { default: "Catboxd", template: "%s · Catboxd" },
-  description: "Rate every cat you meet. Dogs too.",
+  description: "A social media app for rating, reviewing and posting pictures of your friends' cats.",
 };
 
 // Every page depends on who is looking at it, so none are built ahead of time.

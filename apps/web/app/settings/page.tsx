@@ -72,7 +72,7 @@ export default async function Settings() {
             This removes your profile, diary, photos and pets, along with everyone’s reviews of those pets. It cannot be undone.
           </p>
           <Danger label="Delete my account">
-            <Form action={deleteAccount} button="Delete for good" danger>
+            <Form action={deleteAccount} button="Delete account" danger>
               <Field name="password" label="Current password" {...currentPassword} />
             </Form>
           </Danger>

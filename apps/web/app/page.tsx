@@ -13,17 +13,11 @@ export default async function Feed() {
     <>
       <Header />
       <main className="wrap page">
-        {!viewer && (
-          <section className={styles.welcome}>
-            <h1>Rate every cat you meet</h1>
-            <p className="soft">Dogs too. Keep a diary, follow your friends, and let people rate your own.</p>
-            <div><Link href="/signup" className="button">Create an account</Link></div>
-          </section>
-        )}
+        {!viewer && <h1 className="title">Rate and review your friends’ pets.</h1>}
         <section className="section">
-          <Heading as={viewer ? "h1" : "h2"} link={{ href: "/animals", label: "All pets" }}>{viewer ? "New from friends" : "Recently met"}</Heading>
-          {!viewer && recent.length === 0 && <p className="soft">Nobody has met any pets yet.</p>}
-          {viewer && recent.length === 0 && <p className="soft">Follow a few people and the pets they meet will show up here. <Link href="/search" className="underline">Find friends</Link></p>}
+          <Heading as={viewer ? "h1" : "h2"} link={{ href: "/animals", label: "All pets" }}>{viewer ? "New from friends" : "Recent ratings"}</Heading>
+          {!viewer && recent.length === 0 && <p className="soft">No ratings yet.</p>}
+          {viewer && recent.length === 0 && <p className="soft">Pets rated by people you follow show up here. <Link href="/search" className="underline">Find friends</Link></p>}
           <ul className={styles.recent}>
             {recent.map((m) => (
               <li key={m.id}>

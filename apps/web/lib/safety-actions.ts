@@ -45,7 +45,7 @@ export async function sendReport(kind: ReportKind, id: string, _: FormState, for
     meeting_id: kind === "review" ? target.id : null,
   });
   if (error && error.code !== DUPLICATE) return { errors: { form: "Your report could not be sent. Try again in a moment." } };
-  const sent = error ? "You have already reported this, so we have it." : "Thanks. We have your report.";
+  const sent = error ? "You have already reported this." : "Report sent.";
   if (form.get("block") !== "on") return { errors: {}, done: sent };
   // Nothing is refreshed here. The page would lose this message, because the
   // person it is about is now hidden.

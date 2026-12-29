@@ -11,7 +11,7 @@ export function DeleteButton({ label, warning, action }: { label: string; warnin
     <Danger label={label}>
       <form action={action} className="section">
         <p className="soft">{warning}</p>
-        <div><button className="button danger">Delete for good</button></div>
+        <div><button className="button danger">Delete</button></div>
       </form>
     </Danger>
   );

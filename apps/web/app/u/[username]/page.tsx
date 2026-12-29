@@ -70,7 +70,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
             )}
             <section className="section">
               <Heading>Diary</Heading>
-              {diary.length === 0 && <p className="soft">Nothing in the diary yet.</p>}
+              {diary.length === 0 && <p className="soft">No diary entries yet.</p>}
               {byMonth(diary).map(([month, entries]) => (
                 <div key={month} className={styles.month}>
                   <h3>{month.startsWith(thisYear) ? monthName(entries[0].metOn) : monthYear(entries[0].metOn)}</h3>
