@@ -56,5 +56,5 @@ npm run build
   keep in step. Emails about them are optional and sent by `send_pet_emails` in the database, using
   the same `report_email_key`. Its limits are explained there.
 - A pet's gallery holds the owner's uploads and links to photos on people's entries. The rules for it
-  are in `0012_gallery.sql`.
+  are in `0012_gallery.sql` and `0015_smaller_gallery.sql`.
 - Photos are redrawn in the browser before upload, which removes their location.

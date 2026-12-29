@@ -19,7 +19,8 @@
 .backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(21 20 26 / .86), rgb(21 20 26 / .1) 26%, rgb(21 20 26 / .15) 50%, var(--bg) 97%); }
 .blur img { filter: blur(28px) saturate(.8); transform: scale(1.15); opacity: .6; }
 .animal { position: relative; display: grid; grid-template: "poster intro side" "poster reviews side" 1fr "poster report side" / 230px minmax(0, 1fr) 236px; align-items: start; gap: 40px; padding-block: 250px 72px; }
-.animalPoster { grid-area: poster; width: 230px; max-width: 100%; box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
+.animalPoster { grid-area: poster; width: 230px; max-width: 100%; }
+.animalPoster > span, .animalPoster > button > :first-child { box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
 .intro { grid-area: intro; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 118px; }
 .animalSide { grid-area: side; display: flex; flex-direction: column; gap: 32px; min-width: 0; padding-top: 118px; }
 .animalReviews { grid-area: reviews; min-width: 0; }

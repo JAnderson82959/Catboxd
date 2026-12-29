@@ -478,16 +478,16 @@ test("only the owner fills a gallery, with their own photos or ones from that pe
   await denied(as(HANA, "update gallery_photos set photo_path = $1", [file(PRIYA, 0)]));
 });
 
-test("a gallery holds 12 photos, in the order the owner chose", async () => {
+test("a gallery holds 6 photos, in the order the owner chose", async () => {
   const { inside } = await galleryOfMiso();
-  for (let n = 1; n <= 12; n++) await as(HANA, upload, [miso, file(HANA, n)]);
-  await assert.rejects(as(HANA, upload, [miso, file(HANA, 13)]), /up to 12 photos/);
+  for (let n = 1; n <= 6; n++) await as(HANA, upload, [miso, file(HANA, n)]);
+  await assert.rejects(as(HANA, upload, [miso, file(HANA, 13)]), /up to 6 photos/);
   const ids = (await as<{ id: string }>(HANA, "select id from gallery_photos order by position desc")).map((r) => r.id);
   await as(PRIYA, "select arrange_gallery($1)", [ids]);
   assert.equal((await inside())[0], file(HANA, 1), "nobody else can change the order");
   await denied(as(null, "select arrange_gallery($1)", [ids]));
   await as(HANA, "select arrange_gallery($1)", [ids]);
-  assert.deepEqual(await inside(), Array.from({ length: 12 }, (_, n) => file(HANA, 12 - n)));
+  assert.deepEqual(await inside(), Array.from({ length: 6 }, (_, n) => file(HANA, 6 - n)));
   // A gap in the middle leaves room for one more, at the end.
   await as(HANA, "delete from gallery_photos where id = $1", [ids[3]]);
   await as(HANA, upload, [miso, file(HANA, 14)]);

@@ -172,14 +172,14 @@ test("a gallery takes the owner's photos and picked ones, and never too many at 
   assert.ifError(error);
   assert.ifError((await ann.client.from("gallery_photos").insert({ animal_id: theirs, meeting_id: entry!.id })).error);
   assert.ok((await upload(ben, photo(ben))).error);
-  const results = await Promise.all(Array.from({ length: 15 }, () => upload(ann, photo(ann))));
-  assert.equal(results.filter((r) => !r.error).length, 11);
+  const results = await Promise.all(Array.from({ length: 12 }, () => upload(ann, photo(ann))));
+  assert.equal(results.filter((r) => !r.error).length, 5);
   assert.deepEqual([...new Set(results.flatMap((r) => r.error?.code ?? []))], ["PT429"]);
   const { data } = await visitor.from("gallery_photos").select("photo_path, meeting:meetings(id, person:profiles!meetings_user_id_fkey!inner(id))").eq("animal_id", theirs).order("position");
-  assert.equal(data!.length, 12);
+  assert.equal(data!.length, 6);
   assert.deepEqual(data![0], { photo_path: null, meeting: { id: entry!.id, person: { id: ben.id } } });
   assert.ifError((await ben.client.from("meetings").update({ gallery_ok: false }).eq("id", entry!.id)).error);
-  assert.equal((await visitor.from("gallery_photos").select("id").eq("animal_id", theirs)).data!.length, 11);
+  assert.equal((await visitor.from("gallery_photos").select("id").eq("animal_id", theirs)).data!.length, 5);
 });
 
 test("followers and tags can be read the way the website reads them", async () => {

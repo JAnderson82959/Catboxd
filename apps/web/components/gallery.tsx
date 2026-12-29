@@ -1,32 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { leaveGallery } from "@/lib/actions";
 import type { GalleryPhoto } from "@/lib/data";
+import { plural } from "@/lib/format";
 import { DeleteButton } from "./danger";
 import styles from "./gallery.module.css";
 
-/** Small pictures that open larger. In the large view people swipe, or use the buttons or arrow keys. */
-export function Gallery({ photos, name, animalId, viewerId, isOwner }: { photos: GalleryPhoto[]; name: string; animalId: string; viewerId: string | null; isOwner: boolean }) {
+/**
+ * Makes the pet's picture open its main photo and gallery, full screen. There
+ * people swipe, or use the buttons or arrow keys.
+ */
+export function Gallery({ main, gallery, name, animalId, viewerId, isOwner, children }: {
+  main: string | null;
+  gallery: GalleryPhoto[];
+  name: string;
+  animalId: string;
+  viewerId: string | null;
+  isOwner: boolean;
+  /** The picture. */
+  children: ReactNode;
+}) {
+  const photos = [...(main ? [{ id: "main", photo: main, meetingId: null, person: null }] : []), ...gallery];
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLUListElement>(null);
   const [at, setAt] = useState(0);
   const show = (n: number, behavior: ScrollBehavior) => strip.current?.scrollTo({ left: n * strip.current.clientWidth, behavior });
   const alt = ({ person }: GalleryPhoto) => (person ? `${name}, photographed by ${person.name}` : name);
 
+  if (!photos.length) return children;
   /* eslint-disable @next/next/no-img-element */
   return (
     <>
-      <ul className={styles.small}>
-        {photos.map((p, n) => (
-          <li key={p.id}>
-            <button type="button" aria-label={`Show photo ${n + 1} of ${photos.length}`} onClick={() => { dialog.current?.showModal(); show(n, "instant"); strip.current?.focus(); }}>
-              <img src={p.photo} alt="" loading="lazy" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      <button
+        type="button" className={styles.open} aria-label={`Show ${plural(photos.length, "photo")} of ${name}`}
+        onClick={() => { dialog.current?.showModal(); show(0, "instant"); strip.current?.focus(); }}
+      >
+        {children}
+        {photos.length > 1 && <span className="muted">{plural(photos.length, "photo")}</span>}
+      </button>
       <dialog ref={dialog} className={styles.large} aria-label={`Photos of ${name}`}>
         <div className={styles.top}>
           <span aria-live="polite">{Math.min(at + 1, photos.length)} of {photos.length}</span>

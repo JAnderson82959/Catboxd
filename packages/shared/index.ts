@@ -2,8 +2,8 @@
 // Keep this file free of browser, Node and React code.
 
 export const MAX_RATING = 5;
-/** The database enforces this too. See 0012_gallery.sql. */
-export const GALLERY_MAX = 12;
+/** The database enforces this too. See 0015_smaller_gallery.sql. */
+export const GALLERY_MAX = 6;
 export const MAX_FAVORITES = 3;
 export const LIMITS = { name: 40, looks: 80, about: 400, review: 2000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
 
