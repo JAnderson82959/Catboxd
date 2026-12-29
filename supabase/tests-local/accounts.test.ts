@@ -197,6 +197,21 @@ test("followers and tags can be read the way the website reads them", async () =
   assert.deepEqual(found.data, [{ animal_id: pet }]);
 });
 
+test("comments can be read the way the website reads them", async () => {
+  const written = await ann.client.from("meetings").insert({ user_id: ann.id, animal_id: pet, met_on: day(), rating: 4, review: "Good" }).select("id").single();
+  assert.ifError(written.error);
+  const id = written.data!.id;
+  assert.ifError((await cat.client.from("comments").insert({ meeting_id: id, user_id: cat.id, body: "Agreed" })).error);
+  const counted = await visitor.from("meetings").select("comments(count), person:profiles!meetings_user_id_fkey!inner(id), animal:animals!inner(id)").eq("id", id);
+  assert.ifError(counted.error);
+  assert.deepEqual(counted.data![0].comments, [{ count: 1 }]);
+  const list = await visitor.from("comments").select("body, person:profiles!comments_user_id_fkey!inner(id)").eq("meeting_id", id);
+  assert.deepEqual(list.data, [{ body: "Agreed", person: { id: cat.id } }]);
+  const news = await ann.client.from("new_comments").select("on_yours, person:profiles!comments_user_id_fkey!inner(id), review:meetings!comments_meeting_id_fkey!inner(writer:profiles!meetings_user_id_fkey!inner(id), animal:animals!inner(id))");
+  assert.ifError(news.error);
+  assert.deepEqual(news.data, [{ on_yours: true, person: { id: cat.id }, review: { writer: { id: ann.id }, animal: { id: pet } } }]);
+});
+
 test("changing a password needs the current one, unless a reset link was used", async () => {
   const dee = await join("dee");
   const next = `new-${crypto.randomUUID()}`;

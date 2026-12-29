@@ -44,6 +44,7 @@ export async function sendReport(kind: ReportKind, id: string, _: FormState, for
     profile_id: kind === "person" ? target.id : null,
     animal_id: kind === "pet" ? target.id : null,
     meeting_id: kind === "review" ? target.id : null,
+    comment_id: kind === "comment" ? target.id : null,
   });
   if (error?.code === LIMIT_REACHED) return { errors: { form: error.message } };
   if (error && error.code !== DUPLICATE) return { errors: { form: "Your report could not be sent. Try again in a moment." } };

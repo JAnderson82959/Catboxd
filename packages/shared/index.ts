@@ -5,7 +5,7 @@ export const MAX_RATING = 5;
 /** The database enforces this too. See 0015_smaller_gallery.sql. */
 export const GALLERY_MAX = 6;
 export const MAX_FAVORITES = 3;
-export const LIMITS = { name: 40, looks: 80, about: 400, review: 3000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
+export const LIMITS = { name: 40, looks: 80, about: 400, review: 3000, comment: 1000, displayName: 40, username: 24, bio: 160, report: 900, password: 72 } as const;
 
 export function isValidRating(value: number): boolean {
   return Number.isFinite(value) && value >= 0.5 && value <= MAX_RATING && Number.isInteger(value * 2);
@@ -130,6 +130,13 @@ export function parseReport(raw: Raw): Result<ReportInput, keyof ReportInput> {
   if (details.length > LIMITS.report) errors.details = tooLong(LIMITS.report);
   if (!reason || Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { reason, details } };
+}
+
+export function parseComment(raw: Raw): Result<{ comment: string }, "comment"> {
+  const comment = clean(raw.comment).replace(/\r\n/g, "\n");
+  if (!comment) return { ok: false, errors: { comment: "Write something first." } };
+  if (comment.length > LIMITS.comment) return { ok: false, errors: { comment: tooLong(LIMITS.comment) } };
+  return { ok: true, value: { comment } };
 }
 
 /** Where to go after logging in. Anything that could leave the site becomes "/". */

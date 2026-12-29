@@ -51,6 +51,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"comments": {
+                  Row: {
+                    "body": string,"created_at": string,"id": string,"meeting_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: string,"meeting_id": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: string,"meeting_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "latest_ratings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "meetings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"favorites": {
                   Row: {
                     "animal_id": string,"position": number,"user_id": string
@@ -279,14 +317,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "about": string | null,"animal_id": string | null,"created_at": string,"email_request": number | null,"emailed_at": string | null,"id": string,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null,"review": string | null
+                    "about": string | null,"animal_id": string | null,"comment": string | null,"comment_id": string | null,"created_at": string,"email_request": number | null,"emailed_at": string | null,"id": string,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"reporter_id": string | null,"review": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "about"?: string | null,"animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null,"review"?: string | null
+                    "about"?: string | null,"animal_id"?: string | null,"comment"?: string | null,"comment_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason": string,"reporter_id"?: string | null,"review"?: string | null
                   }
                   Update: {
-                    "about"?: string | null,"animal_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null,"review"?: string | null
+                    "about"?: string | null,"animal_id"?: string | null,"comment"?: string | null,"comment_id"?: string | null,"created_at"?: string,"email_request"?: number | null,"emailed_at"?: string | null,"id"?: string,"kind"?: string | null,"meeting_id"?: string | null,"pet"?: string | null,"profile_id"?: string | null,"reason"?: string,"reporter_id"?: string | null,"review"?: string | null
                   }
                   Relationships: [
                     {
@@ -300,6 +338,18 @@ isOneToOne: false
       columns: ["animal_id"]
 isOneToOne: false
       referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "new_comments"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reports_meeting_id_fkey"
@@ -376,6 +426,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"new_comments": {
+                  Row: {
+                    "created_at": string,"id": string,"is_new": boolean | null,"meeting_id": string,"on_yours": boolean | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "latest_ratings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "meetings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_meeting_id_fkey"
+      columns: ["meeting_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "comments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"new_followers": {
                   Row: {
                     "created_at": string,"follower_id": string,"is_new": boolean | null
@@ -438,7 +520,7 @@ isOneToOne: false
                   ]
                 },"report_queue": {
                   Row: {
-                    "about": string | null,"animal_id": string | null,"created_at": string,"deleted": boolean | null,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"report_id": string,"reported_by": string | null,"review": string | null
+                    "about": string | null,"animal_id": string | null,"comment": string | null,"comment_id": string | null,"created_at": string,"deleted": boolean | null,"kind": string | null,"meeting_id": string | null,"pet": string | null,"profile_id": string | null,"reason": string,"report_id": string,"reported_by": string | null,"review": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -453,6 +535,18 @@ isOneToOne: false
       columns: ["animal_id"]
 isOneToOne: false
       referencedRelation: "animals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "new_comments"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reports_meeting_id_fkey"

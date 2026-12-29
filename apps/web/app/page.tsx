@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LikeButton } from "@/components/like";
+import { CommentsLink } from "@/components/review";
 import { ReviewText } from "@/components/review-text";
 import { Stars } from "@/components/stars";
 import { Avatar, EntryPoster, Header, Heading, Poster, ReviewPhoto, Tags } from "@/components/ui";
@@ -14,7 +15,13 @@ export default async function Feed() {
     <>
       <Header />
       <main className="wrap page">
-        {!viewer && <h1 className="title">Rate and review your friends’ pets.</h1>}
+        {!viewer && (
+          <section className={styles.welcome}>
+            <h1>Rate and review your friends’ pets.</h1>
+            <p className="soft">Add your own pets and see what your friends think of them.</p>
+            <div><Link href="/signup" className="button">Create an account</Link></div>
+          </section>
+        )}
         <section className="section">
           <Heading as={viewer ? "h1" : "h2"} link={{ href: "/animals", label: "All pets" }}>{viewer ? "New from friends" : "Recent ratings"}</Heading>
           {!viewer && recent.length === 0 && <p className="soft">No ratings yet.</p>}
@@ -46,7 +53,7 @@ export default async function Feed() {
                   <ReviewText text={m.review} />
                   <ReviewPhoto review={m} />
                   <Tags tags={m.tags} />
-                  <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
+                  <div className={styles.row}><LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} /><CommentsLink review={m} /></div>
                 </div>
               </article>
             ))}

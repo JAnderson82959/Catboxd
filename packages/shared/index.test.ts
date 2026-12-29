@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, italics, parseAnimal, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, shorten, slugify, timeAgo } from "./index.ts";
+import { cropBox, entryDate, histogram, isReservedUsername, isValidRating, italics, parseAnimal, parseComment, parseMeeting, parseProfile, parseReport, parseSignUp, parseTags, roundToHalf, safePath, shorten, slugify, timeAgo } from "./index.ts";
 
 const now = new Date("2026-12-28T12:00:00Z");
 
@@ -46,6 +46,12 @@ test("reviews are 3000 characters at most, and long ones are shortened", () => {
   assert.equal(shorten("abcd ".repeat(99) + "abcde fgh"), "abcd ".repeat(99) + "abcde");
   // An emoji is never cut in half.
   assert.equal(shorten("🐈".repeat(600)), "🐈".repeat(500));
+});
+
+test("comments need words, up to 1000 characters", () => {
+  assert.deepEqual(parseComment({ comment: "  Same.\r\nEvery time. " }), { ok: true, value: { comment: "Same.\nEvery time." } });
+  for (const comment of [undefined, "", " \n ", "a".repeat(1001)]) assert.ok(!parseComment({ comment }).ok);
+  assert.ok(parseComment({ comment: "a".repeat(1000) }).ok);
 });
 
 test("text within asterisks is in italics", () => {

@@ -18,21 +18,30 @@ export interface MeetingCard extends Meeting {
   animal: Animal;
   likes: number;
   likedByViewer: boolean;
+  comments: number;
+}
+export interface Comment {
+  id: string;
+  person: Person;
+  body: string;
+  createdAt: string;
 }
 
 const PERSON = "id, username, display_name, bio";
 const ANIMAL = "id, slug, name, looks, about, owner_id, photo_path";
 const CARD = `${ANIMAL}, ratings, average, owner:profiles!animals_owner_id_fkey!inner(${PERSON})` as const;
 const MEETING =
-  `id, user_id, animal_id, met_on, created_at, rating, review, tags, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count)` as const;
+  `id, user_id, animal_id, met_on, created_at, rating, review, tags, is_review, photo_path, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}), likes(count), comments(count)` as const;
 
 interface PersonRow { id: string; username: string; display_name: string; bio: string }
 // Columns of a view are always typed as possibly null.
 type AnimalRow = Record<"id" | "slug" | "name" | "looks" | "about" | "owner_id", string | null> & { photo_path: unknown };
 interface MeetingRow {
   id: string; user_id: string; animal_id: string; met_on: string; created_at: string; rating: number; review: string; tags: string[] | null; is_review: boolean | null; photo_path: unknown;
-  person: PersonRow; animal: AnimalRow; likes: { count: number }[];
+  person: PersonRow; animal: AnimalRow; likes: { count: number }[]; comments: { count: number }[];
 }
+
+const isId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 
 /** Fails loudly, so a database problem never looks like an empty page. */
 function must<T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> {
@@ -89,6 +98,7 @@ async function toMeetingCards(rows: MeetingRow[]): Promise<MeetingCard[]> {
     animal: toAnimal(m.animal),
     likes: m.likes[0]?.count ?? 0,
     likedByViewer: liked.has(m.id),
+    comments: m.comments[0]?.count ?? 0,
   }));
 }
 
@@ -289,11 +299,31 @@ export const getAnimal = cache(async (slug: string) => {
   };
 });
 
+/** One review and its comments, oldest first. */
+export const getReview = cache(async (id: string): Promise<{ review: MeetingCard; comments: Comment[]; viewerId: string | null } | null> => {
+  if (!isId(id)) return null;
+  const client = await db();
+  const [rows, comments] = await Promise.all([
+    client.from("meetings").select(MEETING).eq("id", id).eq("is_review", true),
+    client.from("comments").select(`id, body, created_at, person:profiles!comments_user_id_fkey!inner(${PERSON})` as const)
+      .eq("meeting_id", id).order("created_at").limit(500),
+  ]);
+  const [review] = await toMeetingCards(must(rows));
+  if (!review) return null;
+  return {
+    review,
+    comments: must(comments).map((c) => ({ id: c.id, person: toPerson(c.person), body: c.body, createdAt: c.created_at })),
+    viewerId: await getUserId(),
+  };
+});
+
 export interface Notification {
   id: string;
   person: Person;
-  /** Null when the news is that this person follows the viewer. */
-  entry: { animal: Animal; rating: number; reviewed: boolean } | null;
+  /** They rated or reviewed one of the viewer's pets. */
+  entry?: { animal: Animal; rating: number; reviewed: boolean };
+  /** They commented on a review. Without either of these, they followed the viewer. */
+  comment?: { animal: Animal; reviewId: string; writer: Person; onYours: boolean };
   /** The date to show once it is more than a week old. */
   metOn: string;
   /** Kept as the database wrote it. A Date would round it. */
@@ -301,14 +331,17 @@ export interface Notification {
   isNew: boolean;
 }
 const NOTIFICATIONS = 50;
-/** Other people's entries for the viewer's pets, and new followers, newest first. */
+/** Other people's entries for the viewer's pets, new followers and comments, newest first. */
 export async function getNotifications(): Promise<Notification[]> {
   const client = await db();
-  const [entries, followers] = await Promise.all([client.from("notifications")
+  const [entries, followers, comments] = await Promise.all([client.from("notifications")
     .select(`id, rating, is_review, met_on, created_at, is_new, person:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL})` as const)
     .order("created_at", { ascending: false }).limit(NOTIFICATIONS),
   client.from("new_followers")
     .select(`created_at, is_new, person:profiles!follows_follower_id_fkey!inner(${PERSON})` as const)
+    .order("created_at", { ascending: false }).limit(NOTIFICATIONS),
+  client.from("new_comments")
+    .select(`id, meeting_id, on_yours, created_at, is_new, person:profiles!comments_user_id_fkey!inner(${PERSON}), review:meetings!comments_meeting_id_fkey!inner(writer:profiles!meetings_user_id_fkey!inner(${PERSON}), animal:animals!inner(${ANIMAL}))` as const)
     .order("created_at", { ascending: false }).limit(NOTIFICATIONS)]);
   const list: Notification[] = [
     ...must(entries).map((n) => ({
@@ -316,8 +349,13 @@ export async function getNotifications(): Promise<Notification[]> {
       metOn: n.met_on, createdAt: n.created_at, isNew: n.is_new ?? false,
     })),
     ...must(followers).map((f) => ({
-      id: f.person.id, person: toPerson(f.person), entry: null,
+      id: f.person.id, person: toPerson(f.person),
       metOn: f.created_at.slice(0, 10), createdAt: f.created_at, isNew: f.is_new ?? false,
+    })),
+    ...must(comments).map((c) => ({
+      id: c.id!, person: toPerson(c.person),
+      comment: { animal: toAnimal(c.review.animal), reviewId: c.meeting_id!, writer: toPerson(c.review.writer), onYours: c.on_yours ?? false },
+      metOn: c.created_at!.slice(0, 10), createdAt: c.created_at!, isNew: c.is_new ?? false,
     })),
   ];
   // The database writes these so that they sort as text, to the microsecond.
@@ -326,13 +364,15 @@ export async function getNotifications(): Promise<Notification[]> {
 export async function countNewNotifications(): Promise<number> {
   if (!(await getUserId())) return 0;
   const client = await db();
-  const [entries, followers] = await Promise.all([
+  const [entries, followers, comments] = await Promise.all([
     client.from("notifications").select("id", { count: "exact", head: true }).eq("is_new", true),
     client.from("new_followers").select("follower_id, person:profiles!follows_follower_id_fkey!inner(id)", { count: "exact", head: true }).eq("is_new", true),
+    client.from("new_comments").select("id, review:meetings!comments_meeting_id_fkey!inner(id)", { count: "exact", head: true }).eq("is_new", true),
   ]);
   must(entries);
   must(followers);
-  return (entries.count ?? 0) + (followers.count ?? 0);
+  must(comments);
+  return (entries.count ?? 0) + (followers.count ?? 0) + (comments.count ?? 0);
 }
 export async function wantsPetEmails(): Promise<boolean> {
   const viewer = await getUserId();
@@ -343,7 +383,7 @@ export async function wantsPetEmails(): Promise<boolean> {
 /** One of the viewer's own diary entries, to edit. */
 export async function getMyMeeting(id: string): Promise<MeetingCard | null> {
   const viewer = await getUserId();
-  if (!viewer || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!viewer || !isId(id)) return null;
   const rows = must(await (await db()).from("meetings").select(MEETING).eq("id", id).eq("user_id", viewer));
   return (await toMeetingCards(rows))[0] ?? null;
 }
@@ -353,10 +393,10 @@ export async function getBlocked(): Promise<{ id: string; username: string; name
   return must(await (await db()).rpc("my_blocks")).map((p) => ({ id: p.id, username: p.username, name: p.display_name }));
 }
 
-export type ReportKind = "person" | "pet" | "review";
+export type ReportKind = "person" | "pet" | "review" | "comment";
 /** Something the viewer can see and report, and whose it is. Never their own. */
 export async function getReportTarget(kind: unknown, id: unknown): Promise<{ kind: ReportKind; id: string; title: string; person: Person } | null> {
-  if (typeof id !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return null;
+  if (!isId(id)) return null;
   const [client, viewer] = [await db(), await getUserId()];
   const found = (title: string, row: PersonRow) => (row.id === viewer ? null : { kind: kind as ReportKind, id, title, person: toPerson(row) });
   if (kind === "person") {
@@ -370,6 +410,10 @@ export async function getReportTarget(kind: unknown, id: unknown): Promise<{ kin
   if (kind === "review") {
     const [row] = must(await client.from("meetings").select(MEETING).eq("id", id));
     return row ? found(`${row.person.display_name}’s review of ${row.animal.name}`, row.person) : null;
+  }
+  if (kind === "comment") {
+    const [row] = must(await client.from("comments").select(`person:profiles!comments_user_id_fkey!inner(${PERSON})` as const).eq("id", id));
+    return row ? found(`${row.person.display_name}’s comment`, row.person) : null;
   }
   return null;
 }

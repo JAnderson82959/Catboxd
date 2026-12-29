@@ -1,8 +1,9 @@
 "use server";
 
-import { entryDate, MAX_FAVORITES, parseAnimal, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
+import { entryDate, MAX_FAVORITES, parseAnimal, parseComment, parseMeeting, slugify, type AnimalInput, type Errors, type MeetingInput, type Result } from "@catboxd/shared";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/components/form";
 import { LIMIT_REACHED, TODAYS_LIMIT } from "./limits";
 import { db, getUserId } from "./supabase";
 
@@ -226,6 +227,23 @@ export async function toggleLike(meetingId: string) {
   const row = { user_id: viewer, meeting_id: meetingId };
   const removed = await client.from("likes").delete().match(row).select("meeting_id");
   check(removed.error || removed.data.length ? removed : await client.from("likes").insert(row));
+}
+
+const NOT_ALLOWED = "42501"; // Postgres: the access rules said no
+export async function addComment(meetingId: string, _: FormState, form: FormData): Promise<FormState> {
+  const { viewer, client } = await signedIn();
+  const parsed = parseComment({ comment: text(form, "comment") });
+  if (!parsed.ok) return { errors: parsed.errors };
+  const { error } = await client.from("comments").insert({ meeting_id: meetingId, user_id: viewer, body: parsed.value.comment });
+  if (error) return { errors: { form: error.code === NOT_ALLOWED ? "This review is no longer here." : problem(error)! } };
+  revalidatePath("/", "layout");
+  return { errors: {} };
+}
+
+/** The database lets people delete their own comments, and any on their own reviews. */
+export async function deleteComment(id: string) {
+  const { client } = await signedIn();
+  check(await client.from("comments").delete().eq("id", id));
 }
 
 export async function toggleFavorite(animalId: string) {

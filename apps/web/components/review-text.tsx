@@ -13,11 +13,11 @@ export function Italics({ text, length = Infinity }: { text: string; length?: nu
   });
 }
 
-/** What someone wrote. A long review opens with "See more". */
-export function ReviewText({ text }: { text: string }) {
+/** What someone wrote. A long review opens with "See more", unless it is shown whole. */
+export function ReviewText({ text, whole }: { text: string; whole?: boolean }) {
   const [open, setOpen] = useState(false);
   if (!text) return null;
-  const start = shorten(italics(text).map((part) => part.text).join(""));
+  const start = whole ? null : shorten(italics(text).map((part) => part.text).join(""));
   return (
     <>
       <p className="review">{start && !open ? <><Italics text={text} length={start.length} />…</> : <Italics text={text} />}</p>

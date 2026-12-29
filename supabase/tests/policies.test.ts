@@ -366,6 +366,59 @@ test("you are told who follows you, until they stop", async () => {
   assert.equal((await list(HANA)).length, 0);
 });
 
+test("people comment on reviews they can see, and the writer of either can delete", async () => {
+  const { rate } = await notifying();
+  await rate(HANA, 9, "Good cat");
+  await rate(PRIYA, 8, "", admiral);
+  const review = async (who: string) => (await db.query<{ id: string }>("select id from meetings where user_id = $1", [who])).rows[0].id;
+  const [hanas, stars] = [await review(HANA), await review(PRIYA)];
+  const add = "insert into comments (meeting_id, user_id, body) values ($1, $2, $3) returning id";
+  const say = async (who: string, body: string, on = hanas) => (await as<{ id: string }>(who, add, [on, who, body]))[0].id;
+  const count = async (who: string | null) => (await as(who, "select id from comments")).length;
+  const news = (who: string) => as<{ user_id: string; on_yours: boolean; is_new: boolean }>(who, "select user_id, on_yours, is_new from new_comments");
+
+  const first = await say(PRIYA, "Agreed");
+  // Not as someone else, on only stars, while blocked, logged out or saying nothing.
+  await denied(as(PRIYA, add, [hanas, JO, "Hm"]));
+  await denied(say(HANA, "Hm", stars));
+  await denied(say(JO, "Hm"));
+  await denied(as(null, add, [hanas, PRIYA, "Hm"]));
+  for (const body of ["", " \n ", "a".repeat(1001)]) await assert.rejects(say(PRIYA, body), /comments_body_check/);
+  await denied(as(PRIYA, "update comments set body = 'Changed'"));
+  assert.deepEqual([await count(null), await count(PRIYA), await count(JO)], [1, 1, 0]);
+
+  assert.deepEqual(await news(HANA), [{ user_id: PRIYA, on_yours: true, is_new: true }]);
+  assert.equal((await news(PRIYA)).length, 0);
+  await denied(as(null, "select * from new_comments"));
+  // An answer is news to people who commented before it.
+  await say(HANA, "Thank you");
+  assert.deepEqual(await news(PRIYA), [{ user_id: HANA, on_yours: false, is_new: true }]);
+  assert.equal((await news(HANA)).length, 1);
+
+  // A report keeps what it said.
+  await db.exec("delete from reports; delete from net.sent");
+  await as(HANA, "insert into reports (reporter_id, comment_id, reason) values ($1, $2, 'Rude')", [HANA, first]);
+  await db.exec("select send_report_email()");
+  const { rows: [{ body }] } = await db.query<{ body: { text: string } }>("select body from net.sent");
+  assert.ok(body.text.includes(`- Comment by priya_2: https://catboxd.fyi/animals/miso/reviews/${hanas}\n`));
+  // Priya cannot delete Hana's comment. Hana can delete Priya's, because the review is hers.
+  await as(PRIYA, "delete from comments where user_id = $1", [HANA]);
+  assert.equal(await count(null), 2);
+  await as(HANA, "delete from comments where id = $1", [first]);
+  assert.equal(await count(null), 1);
+  assert.deepEqual((await db.query("select kind, about, pet, comment, deleted from report_queue")).rows, [{ kind: "comment", about: "priya_2", pet: "Miso", comment: "Agreed", deleted: true }]);
+
+  // A block removes what the two said to each other.
+  await say(PRIYA, "Still here");
+  await as(PRIYA, "insert into blocks (blocker_id, blocked_id) values ($1, $2)", [PRIYA, HANA]);
+  assert.deepEqual((await as<{ body: string }>(null, "select body from comments")).map((c) => c.body), ["Thank you"]);
+  assert.deepEqual([await count(PRIYA), (await news(PRIYA)).length], [0, 0]);
+  await as(PRIYA, "delete from blocks where blocked_id = $1", [HANA]);
+  // They go with the review.
+  await as(HANA, "delete from meetings where id = $1", [hanas]);
+  assert.equal((await db.query("select id from comments")).rows.length, 0);
+});
+
 test("notification settings are private", async () => {
   await notifying();
   assert.deepEqual((await as<{ user_id: string }>(JO, "select user_id, seen_at, email_since from notification_settings")).map((r) => r.user_id), [JO]);
@@ -547,6 +600,10 @@ test("nobody can flood the site", async () => {
   await assert.rejects(as(HANA, log, [HANA, one, day(), 2]), /limit for today/);
   const report = "insert into reports (reporter_id, animal_id, reason) select $1, id, 'x' from animals where name = 'Many' limit $2";
   await assert.rejects(as(HANA, report, [HANA, 21]), /limit for today/);
+  const [{ id: talk }] = (await db.query<{ id: string }>("insert into meetings (user_id, animal_id, met_on, rating, review) select $1, id, current_date, 3, 'Hi' from animals where slug = 'many2' returning id", [PRIYA])).rows;
+  const comments = "insert into comments (meeting_id, user_id, body) select $1, $2, 'x' from generate_series(1, $3::int)";
+  await as(HANA, comments, [talk, HANA, 100]);
+  await assert.rejects(as(HANA, comments, [talk, HANA, 1]), /limit for today/);
   const photos = "insert into storage.objects (bucket_id, name) values ('photos', $1)";
   for (let n = 0; n < 60; n++) await as(HANA, photos, [`${HANA}/${n}.jpg`]);
   await denied(as(HANA, photos, [`${HANA}/60.jpg`]));

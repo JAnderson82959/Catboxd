@@ -25,7 +25,7 @@ export default function Terms() {
           <li>Spam, or pretending to be someone else.</li>
           <li>Anything illegal, or trying to break into or overload the site.</li>
         </ul>
-        <p>You can report a person, pet or review from its page. We may remove posts or close accounts that break these rules.</p>
+        <p>You can report a person, pet, review or comment on its page. We may remove posts or close accounts that break these rules.</p>
         <h2>The site</h2>
         <p>Catboxd is free and provided as it is. It may change, stop working or shut down, and we cannot promise that nothing will be lost. As far as the law allows, we are not responsible for losses from using it.</p>
         <h2>Leaving</h2>

@@ -2,13 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Gallery } from "@/components/gallery";
-import { LikeButton } from "@/components/like";
-import { ReviewText } from "@/components/review-text";
+import { Review } from "@/components/review";
 import { Stars } from "@/components/stars";
-import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart, ReviewPhoto, Tags } from "@/components/ui";
+import { Avatar, AverageStars, Header, Heading, Poster, RatingsChart } from "@/components/ui";
 import { toggleFavorite } from "@/lib/actions";
 import { getAnimal, type FriendRating } from "@/lib/data";
-import { plural, shortDate } from "@/lib/format";
+import { plural } from "@/lib/format";
 import styles from "../../pages.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/animals/[slug]">): Promise<Metadata> {
@@ -69,25 +68,7 @@ export default async function AnimalPage({ params }: PageProps<"/animals/[slug]"
         <section className={`section ${styles.animalReviews}`}>
           <Heading>Reviews</Heading>
           {reviews.length === 0 && <p className="soft">No reviews yet.</p>}
-          {reviews.map((m) => (
-            <article key={m.id} className={styles.article} style={{ gap: 14 }}>
-              <Avatar person={m.person} size={40} />
-              <div>
-                <div className={styles.row}>
-                  <Link href={`/u/${m.person.username}`} className={styles.strong}>{m.person.name}</Link>
-                  <Stars value={m.rating} /><span className="muted">{m.userId === animal.ownerId ? "Owner, " : "Met "}{shortDate(m.metOn)}</span>
-                </div>
-                <ReviewText text={m.review} />
-                <ReviewPhoto review={m} />
-                <Tags tags={m.tags} />
-                <div className={styles.row}>
-                  <LikeButton id={m.id} likes={m.likes} liked={m.likedByViewer} />
-                  {m.userId === viewerId && <Link href={`/animals/${animal.slug}/log/${m.id}`} className={`muted ${styles.edit}`}>Edit</Link>}
-                  {signedIn && m.userId !== viewerId && <Link href={`/report?kind=review&id=${m.id}`} className={`muted ${styles.edit}`}>Report</Link>}
-                </div>
-              </div>
-            </article>
-          ))}
+          {reviews.map((m) => <Review key={m.id} review={m} viewerId={viewerId} />)}
         </section>
         <aside className={styles.animalSide}>
           <div className={`panel ${styles.rate}`}>

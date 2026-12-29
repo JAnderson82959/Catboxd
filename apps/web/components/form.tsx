@@ -17,7 +17,7 @@ export function Form({ action, button, danger, clear, once, children }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   button: string;
   danger?: boolean;
-  /** Empties the form once it has worked. For passwords. */
+  /** Empties the form once it has worked. */
   clear?: boolean;
   /** Shows only the message once it has worked, for things done a single time. */
   once?: boolean;
@@ -27,7 +27,7 @@ export function Form({ action, button, danger, clear, once, children }: {
   const id = useId();
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (clear && state.done) ref.current?.reset();
+    if (clear && !Object.keys(state.errors).length) ref.current?.reset();
   }, [clear, state]);
   if (once && state.done) return <p className="panel soft" role="status">{state.done}</p>;
   return (
