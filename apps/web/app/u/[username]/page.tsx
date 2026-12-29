@@ -8,12 +8,12 @@ import { Avatar, EntryPoster, Header, Heading, Poster, RatingsChart } from "@/co
 import { toggleFollow } from "@/lib/actions";
 import { blockPerson } from "@/lib/safety-actions";
 import { getProfile, type MeetingCard } from "@/lib/data";
-import { dayOfMonth, monthName, monthYear, shortDate } from "@/lib/format";
+import { dayOfMonth, monthName, monthYear, plural, shortDate } from "@/lib/format";
 import styles from "../../pages.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
   const found = await getProfile((await params).username);
-  return found ? { title: found.person.name, description: found.person.bio } : {};
+  return found ? { title: found.person.name, description: found.person.bio || `${plural(found.stats.animals, "pet")} met, ${plural(found.stats.reviews, "review")}` } : {};
 }
 
 function byMonth(diary: MeetingCard[]) {

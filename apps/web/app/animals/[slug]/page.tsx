@@ -13,7 +13,10 @@ import styles from "../../pages.module.css";
 
 export async function generateMetadata({ params }: PageProps<"/animals/[slug]">): Promise<Metadata> {
   const found = await getAnimal((await params).slug);
-  return found ? { title: found.animal.name, description: found.animal.about } : {};
+  if (!found) return {};
+  const { name, about, average, ratings } = found.animal;
+  const rated = average === null ? "Not rated yet." : `${average.toFixed(1)} stars from ${plural(ratings, "rating")}.`;
+  return { title: name, description: `${rated} ${about}`.trim() };
 }
 
 const FRIENDS_SHOWN = 8;
