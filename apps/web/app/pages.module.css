@@ -74,7 +74,6 @@
 
 .results li { display: flex; align-items: center; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--line); }
 .results a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
-.fresh { flex: none; color: var(--accent); font-size: .9375rem; font-weight: 600; }
 .results .small { flex: none; width: 48px; }
 
 .form { display: flex; flex-wrap: wrap; gap: 36px 48px; }

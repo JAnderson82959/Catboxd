@@ -326,7 +326,7 @@ test("pet emails are grouped, at most hourly, and only for people who want them"
   const [first, ...others] = await send();
   assert.equal(others.length, 0, "Jo has not turned them on");
   assert.deepEqual([first.body.to, first.body.subject], [["hana@example.com"], "priya_2 reviewed Miso"]);
-  assert.match(first.body.text, /^priya_2 reviewed Miso, 4\.5 stars\nhttps:\/\/catboxd\.fyi\/animals\/miso\n\nSee them all: /);
+  assert.match(first.body.text, /^priya_2 reviewed Miso, 4\.5 stars\nhttps:\/\/catboxd\.fyi\/animals\/miso\n\nTurn off these emails: /);
   assert.doesNotMatch(first.body.text, /Secret|jo_r/);
 
   // The one that was still being saved waits for the next email, an hour on.
